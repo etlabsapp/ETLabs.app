@@ -54,6 +54,7 @@ export default function GridGame() {
   const [hints, setHints] = useState(0);
   const [justSolved, setJustSolved] = useState(false);
   const [foundKey, setFoundKey] = useState(false);
+  const [openZone, setOpenZone] = useState<1 | 2>(progress.unlocked >= 8 ? 2 : 1);
   const termRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -62,6 +63,7 @@ export default function GridGame() {
   const loggedIn = !!world?.host;
 
   useEffect(() => { saveProgress(storage, progress); }, [progress, storage]);
+  useEffect(() => { if (progress.unlocked >= 8) setOpenZone(2); }, [progress.unlocked]);
   useEffect(() => {
     const el = termRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -213,25 +215,42 @@ export default function GridGame() {
         <section className="gx-card">
           <p className="gx-kicker">District map</p>
           <h2 className="gx-title">The Grid</h2>
-          <p className="gx-lead">Eight districts. Unlock the next by finding its key and submitting it. You're {loggedIn ? "jacked in" : "still on your laptop"}.</p>
+          <p className="gx-lead">Two zones, sixteen districts. Unlock the next by finding its key and submitting it. You're {loggedIn ? "jacked in" : "still on your laptop"}.</p>
           {!loggedIn && progress.name && (
             <button className="gx-btn gx-btn-go" onClick={() => { if (!world) bootWorld(progress.name, true); setLevel(0); setScreen("district"); }}>Open terminal to jack in</button>
           )}
-          <ol className="gx-map">
-            {LEVELS.map((d, i) => {
-              const open = i <= unlocked;
-              const cleared = progress.solved.includes(d.id);
-              return (
-                <li key={d.id}>
-                  <button className={`gx-node ${open ? "is-open" : "is-lock"} ${cleared ? "is-clear" : ""} ${i === level && screen === "district" ? "is-here" : ""}`} disabled={!open} onClick={() => enterDistrict(i)}>
-                    <span className="gx-node-id">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="gx-node-name">{d.place}</span>
-                    <span className="gx-node-meta">{cleared ? "cleared" : open ? d.topic : "locked"}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          {([1, 2] as const).map((z) => {
+            const rows = LEVELS.map((d, i) => ({ d, i })).filter(({ d }) => (d.zone ?? 1) === z);
+            const clearedN = rows.filter(({ d }) => progress.solved.includes(d.id)).length;
+            const zoneOpen = z === 1 || unlocked >= 8;
+            const expanded = openZone === z;
+            const title = z === 1 ? "Zone 1 — The Core" : "Zone 2 — The Outer Grid";
+            return (
+              <div key={z} className="gx-zone">
+                <button type="button" className="gx-zone-head" onClick={() => setOpenZone(z)} disabled={!zoneOpen && z === 2} aria-expanded={expanded}>
+                  <span>{title}</span>
+                  <span className="gx-zone-meta">{!zoneOpen ? "locked" : `${clearedN}/${rows.length} cleared`}{expanded ? " ▾" : " ▸"}</span>
+                </button>
+                {expanded && zoneOpen && (
+                  <ol className="gx-map">
+                    {rows.map(({ d, i }) => {
+                      const open = i <= unlocked;
+                      const cleared = progress.solved.includes(d.id);
+                      return (
+                        <li key={d.id}>
+                          <button className={`gx-node ${open ? "is-open" : "is-lock"} ${cleared ? "is-clear" : ""} ${i === level && screen === "district" ? "is-here" : ""}`} disabled={!open} onClick={() => enterDistrict(i)}>
+                            <span className="gx-node-id">{String(i + 1).padStart(2, "0")}</span>
+                            <span className="gx-node-name">{d.place}</span>
+                            <span className="gx-node-meta">{cleared ? "cleared" : open ? d.topic : "locked"}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </div>
+            );
+          })}
           <p className="gx-credit"><a href={BANDIT_CREDIT_URL} target="_blank" rel="noreferrer">{BANDIT_CREDIT}</a></p>
         </section>
       )}
@@ -299,8 +318,9 @@ export default function GridGame() {
             </div>
             <form className="gx-keybar" onSubmit={submitKey}>
               <label className="gx-sr" htmlFor="gx-key">District key</label>
-              <input id="gx-key" value={keyIn} onChange={(e) => { setKeyIn(e.target.value); setKeyErr(""); }} autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder={foundKey ? `Submit ${lv.key}` : "Submit district key"} />
-              <button type="submit" className="gx-btn gx-btn-go">Submit key</button>
+              <input id="gx-key" value={keyIn} onChange={(e) => { setKeyIn(e.target.value); setKeyErr(""); }} autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="Paste key" />
+              {foundKey && !justSolved && <button type="button" className="gx-btn" onClick={() => { setKeyIn(lv.key); setKeyErr(""); }}>Use found key</button>}
+              <button type="submit" className="gx-btn gx-btn-go">Submit</button>
             </form>
             {keyErr && <p className="gx-err">{keyErr}</p>}
           </div>
@@ -339,14 +359,18 @@ const css = `
   .gx-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:12px;color:${C.dim}}
   .gx-op{font-family:ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gx-link{background:none;border:none;color:${C.cyan};cursor:pointer;min-height:44px;padding:0 4px;font-weight:700}
-  .gx-map{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .gx-node{width:100%;min-height:84px;text-align:left;border-radius:12px;border:1px solid ${C.line};background:rgba(0,20,28,0.8);color:${C.ink};padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+  .gx-zone{margin-top:12px}
+  .gx-zone-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid ${C.line};background:rgba(0,243,255,0.06);color:${C.cyan};font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:12px;cursor:pointer}
+  .gx-zone-head:disabled{opacity:.45;cursor:not-allowed;color:${C.mute}}
+  .gx-zone-meta{font-weight:600;letter-spacing:.04em;color:${C.dim};text-transform:none}
+  .gx-map{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .gx-node{width:100%;min-height:58px;text-align:left;border-radius:10px;border:1px solid ${C.line};background:rgba(0,20,28,0.8);color:${C.ink};padding:7px 8px;cursor:pointer;display:flex;flex-direction:column;gap:1px}
   .gx-node.is-lock{opacity:.4;cursor:not-allowed;color:${C.mute}}
   .gx-node.is-open{box-shadow:0 0 16px rgba(0,243,255,0.12)}
   .gx-node.is-clear{border-color:rgba(255,106,0,0.7);box-shadow:0 0 16px rgba(255,106,0,0.2)}
   .gx-node.is-here{border-color:${C.cyan}}
   .gx-node-id{font-size:10px;letter-spacing:.16em;color:${C.cyan};font-weight:800}
-  .gx-node-name{font-weight:800;font-size:14px}
+  .gx-node-name{font-weight:800;font-size:13px;line-height:1.2}
   .gx-node-meta{font-size:11px;color:${C.dim}}
   .gx-play{position:relative;display:flex;flex-direction:column;gap:12px}
   .gx-brief{border:1px solid ${C.line};background:rgba(2,8,16,0.78);padding:14px;border-radius:16px}
@@ -366,7 +390,9 @@ const css = `
   .gx-line.is-err{color:#ff8a6a}
   .gx-line.is-sys{color:${C.orange}}
   .gx-composer,.gx-keybar{display:flex;gap:8px;padding:8px 10px;border-top:1px solid ${C.line}}
-  .gx-composer input,.gx-keybar input{flex:1;min-width:0}
+  .gx-composer input,.gx-keybar input{flex:1;min-width:0;text-overflow:ellipsis}
+  .gx-keybar{flex-wrap:wrap}
+  .gx-keybar input{flex:1 1 140px}
   .gx-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px}
   .gx-chip{min-height:36px;padding:0 10px;border-radius:999px;border:1px solid ${C.line};background:rgba(0,243,255,0.06);color:${C.cyan};font-family:ui-monospace,Menlo,monospace;font-size:12px;cursor:pointer}
   .gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}

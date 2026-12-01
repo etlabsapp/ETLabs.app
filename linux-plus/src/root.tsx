@@ -55,7 +55,7 @@ export default function Root() {
         <div role="tablist" aria-label="Study mode" style={{ display: "flex", gap: 6, padding: 5, borderRadius: 16, background: "rgba(13,17,30,0.92)", border: `1px solid ${P.edge}`, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", marginBottom: 16 }}>
           {tab("practice", "Practice Exam", "250 questions")}
           {tab("lab", "Terminal Lab", "10 missions")}
-          {tab("grid", "The Grid", "8 districts")}
+          {tab("grid", "The Grid", "16 districts")}
         </div>
         <main>{view === "practice" ? <div className="rt-narrow"><PracticeTests /></div> : view === "grid" ? <GridGame /> : <Lab />}</main>
         <footer style={{ marginTop: 28, paddingTop: 16, borderTop: `1px solid ${P.edge}`, fontSize: 12, lineHeight: 1.6, color: P.faint, textAlign: "center" }}>

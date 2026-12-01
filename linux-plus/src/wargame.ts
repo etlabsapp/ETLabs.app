@@ -2,6 +2,7 @@ import { execute, homeOf, isValidLabUser, makeWorld, promptFor } from "./lab";
 
 export const GRID_HOST = "Grid";
 export const GRID_IP = "203.0.113.60";
+export const GRID_CLIENT_IP = "203.0.113.70";
 export const GRID_STORAGE_KEY = "etlabs-linux-plus-grid-v1";
 export const BANDIT_CREDIT_URL = "https://overthewire.org/wargames/bandit/";
 export const BANDIT_CREDIT = "Inspired by OverTheWire Bandit";
@@ -22,6 +23,7 @@ export type GridLevel = {
   chips: string[];
   /** Documented solving commands (shown in tests / report, not in the UI spoiler). */
   solve: string[];
+  zone?: 1 | 2;
 };
 
 export const LEVELS: GridLevel[] = [
@@ -153,6 +155,142 @@ export const LEVELS: GridLevel[] = [
     chips: ["ls -l", "chmod u+r sealed", "cat sealed", "sudo cat /root/master.key"],
     solve: ["chmod u+r sealed", "chmod 644 sealed", "sudo cat /root/master.key"],
   },
+  {
+    id: "storm",
+    place: "The Storm",
+    district: "Sector 9",
+    zone: 2,
+    topic: "ps, grep, and kill",
+    path: "/grid/storm",
+    goal: "A rogue process is tearing through this sector. Identify it, stop it, then look for what it drops.",
+    hints: [
+      "The trouble is a process running in this sector, not a file waiting in the open.",
+      "ps and grep will find it. kill (or pkill) stops it. Then look around again.",
+    ],
+    explain: "ps lists processes; ps aux (or ps -ef) shows every process and its full command. Pipe that into grep to find one name in the list. The first column after the user is the PID, a number. kill PID sends SIGTERM and stops it; pkill name and killall name do the same by name. In this district the process was holding a token, and it only appears after the process is gone.",
+    key: "FLX-KILL-R3VN",
+    chips: ["ps aux", "grep", "pkill", "ls"],
+    solve: ["ps aux | grep ion-storm", "kill 2214", "pkill ion-storm", "killall ion-storm", "cat afterimage"],
+  },
+  {
+    id: "signal-tower",
+    place: "Signal Tower",
+    district: "Sector 10",
+    zone: 2,
+    topic: "systemctl and journalctl",
+    path: "/grid/signal-tower",
+    goal: "The beacon in this tower is dark. Bring the service up, then read the journal it writes — the district key is in those logs, not in a file.",
+    hints: [
+      "This sector is about a service unit, not a regular file in the folder.",
+      "systemctl can show status and start a unit. journalctl reads its log. Starting it needs sudo.",
+    ],
+    explain: "systemctl status name shows whether a unit is active. sudo systemctl start name starts it (sudo is required because it changes system state). journalctl -u name reads that unit's journal. The log is empty until the service has actually started.",
+    key: "FLX-JRNL-T8KQ",
+    chips: ["systemctl", "journalctl", "ls"],
+    solve: ["systemctl status beacon", "sudo systemctl start beacon", "journalctl -u beacon"],
+  },
+  {
+    id: "reef",
+    place: "The Reef",
+    district: "Sector 11",
+    zone: 2,
+    topic: "ip addr, ss, and a listening port",
+    path: "/grid/reef",
+    goal: "Something in this reef is listening. Find the unusual port, then talk to it. The key is in the reply, not in a file on disk.",
+    hints: [
+      "Look at this host's addresses and at which sockets are listening.",
+      "ip addr shows addresses. ss lists sockets. nc can connect to a port.",
+    ],
+    explain: "ip addr (or ip a) shows this host's addresses. ss -tulpn (TCP/UDP, listening, numeric ports, process names) is how you see what is listening and on which port. nc host port (or nc -vz host port) opens a connection. Here an extra listener on 40113 answers with the key.",
+    key: "FLX-PORT-H5YM",
+    chips: ["ip addr", "ss", "nc"],
+    solve: ["ip addr", "ss -tulpn", "nc 127.0.0.1 40113", "nc 203.0.113.60 40113", "nc -vz 127.0.0.1 40113"],
+  },
+  {
+    id: "vein",
+    place: "The Privileged Vein",
+    district: "Sector 12",
+    zone: 2,
+    topic: "SUID and find -perm",
+    path: "/grid/vein",
+    goal: "A privileged binary is hidden in this vein. It isn't the usual passwd helper. Find the one with the setuid bit, then read it.",
+    hints: [
+      "The token is in a special-permission file somewhere under this sector, not in the obvious folder listing.",
+      "find can match permissions. -perm -4000 means the setuid bit is on.",
+    ],
+    explain: "The setuid bit (4000) makes a program run as its owner, often root. ls -l shows it as s in the owner's execute place, like -rwsr-x-r-x. find /path -perm -4000 -type f lists every file with that bit. /usr/bin/passwd is a normal SUID helper; the district key is in the unusual one you find under this vein.",
+    key: "FLX-SUID-D4WP",
+    chips: ["ls -l", "find", "cat"],
+    solve: ["find /grid/vein -perm -4000", "find /grid/vein -type f -perm -4000", "find / -perm -4000 -type f", "cat /grid/vein/bin/.keeper"],
+  },
+  {
+    id: "cargo",
+    place: "Cargo Hold",
+    district: "Sector 13",
+    zone: 2,
+    topic: "tar extract, then read a file",
+    path: "/grid/cargo",
+    goal: "A packed archive sits in this hold. Unpack it, then read what was inside — the key is a couple of folders down.",
+    hints: [
+      "The token is not in the archive file itself; it's packed inside.",
+      "tar lists or extracts archives. -x extracts, -z is gzip, -f names the file, -t lists.",
+    ],
+    explain: "tar is the usual way to pack and unpack folders. -x extracts, -z handles gzip (.tgz / .tar.gz), -f must come right before the archive name, and -t lists without extracting. Paths inside the archive are relative to your current directory unless you pass -C.",
+    key: "FLX-TARB-L7CX",
+    chips: ["ls", "tar", "cat"],
+    solve: ["tar -tzf hold.tgz", "tar -xzf hold.tgz", "tar xzf hold.tgz", "cat crate/inner/note.txt"],
+  },
+  {
+    id: "shelf",
+    place: "The Mounted Shelf",
+    district: "Sector 14",
+    zone: 2,
+    topic: "lsblk, df, and mount",
+    path: "/grid/shelf",
+    goal: "The key is on a disk that isn't mounted yet. Find the unused volume, mount it on the empty shelf under /mnt, then read what appears.",
+    hints: [
+      "This sector is about a block device and a mount point, not a file already in this folder.",
+      "lsblk and df show disks and mounts. mount attaches a device to a folder, and it needs sudo.",
+    ],
+    explain: "lsblk lists disks, partitions and their mount points. df -h shows mounted filesystems and space. An unused partition has no mount point yet. sudo mount /dev/device /mnt/folder attaches it; the folder must already exist. After a mount, ls that folder to see the files that came with the volume.",
+    key: "FLX-MNTS-J2QF",
+    chips: ["lsblk", "df -h", "mount", "ls"],
+    solve: ["lsblk", "df -h", "sudo mount /dev/sdd1 /mnt/shelf", "cat /mnt/shelf/token"],
+  },
+  {
+    id: "clockworks",
+    place: "The Clockworks",
+    district: "Sector 15",
+    zone: 2,
+    topic: "cron jobs",
+    path: "/grid/clockworks",
+    goal: "A scheduled job has already run in this clockwork. Find the job, see where it writes, and read that output.",
+    hints: [
+      "Look at the system crontab directories, not only this folder.",
+      "Jobs live under /etc/cron.d (or crontab -l). The file they write to is the thing to open.",
+    ],
+    explain: "cron runs commands on a schedule. User jobs show up in crontab -l; system jobs often live as files in /etc/cron.d. Each line is minute, hour, day, month, weekday, then the user and the command. The command here appends to a log; that log already holds the key from a previous run.",
+    key: "FLX-CRON-V6HB",
+    chips: ["ls", "cat", "crontab"],
+    solve: ["ls /etc/cron.d", "cat /etc/cron.d/pulse-job", "cat /var/grid/pulse/last.log"],
+  },
+  {
+    id: "cipher-well",
+    place: "The Cipher Well",
+    district: "Sector 16",
+    zone: 2,
+    topic: "grep, sed, and base64",
+    path: "/grid/cipher-well",
+    goal: "A drop file in this well has one encoded field. Pull that field out, then decode it. The key is not in plain text.",
+    hints: [
+      "The token is encoded inside a drop file here, not written in plain words.",
+      "grep can isolate the line. sed can peel a prefix. base64 -d decodes it.",
+    ],
+    explain: "base64 is a text encoding, not encryption — it just hides bytes as letters. grep isolates the line you want, sed 's/pattern//' peels a prefix, and a pipe sends that text into base64 -d (or base64 --decode). You can also put the encoded file on base64's command line.",
+    key: "FLX-CIPH-P9ZA",
+    chips: ["ls", "grep", "sed", "base64"],
+    solve: ["grep payload drop.txt | sed 's/^payload: //' | base64 -d", "grep payload drop.txt | sed 's/payload: //' | base64 --decode"],
+  },
 ];
 
 const OLD = "Nov 18 08:14";
@@ -181,7 +319,8 @@ function ensureParents(fs: Record<string, { type: string; content: string; mode:
   }
 }
 
-function plantGrid(fs: Record<string, any>, user: string) {
+function plantGrid(st: { fs: Record<string, any>; procs: any[]; services: Record<string, any>; kv: Record<string, string>; nextPid: number }, user: string) {
+  const fs = st.fs;
   const home = homeOf(user);
   putDir(fs, "/grid", 0o755, "root");
   for (const lv of LEVELS) putDir(fs, lv.path, 0o755, "root");
@@ -230,6 +369,52 @@ function plantGrid(fs: Record<string, any>, user: string) {
   putFile(fs, "/grid/citadel/sealed", "The master key is kept in the admin's home: /root/master.key\n", 0o000, user);
   putFile(fs, "/root/master.key", "Citadel master key:\nFLX-ROOT-Q6ZD\n", 0o600, "root");
 
+  /* Zone 2 */
+  putDir(fs, "/grid/vein/bin", 0o755, "root");
+  putDir(fs, "/grid/vein/bin/.hidden", 0o755, "root");
+  putFile(fs, "/grid/vein/bin/.keeper", "setuid token\nFLX-SUID-D4WP\n", 0o4755, "root");
+  putFile(fs, "/grid/vein/notes.txt", "Only a privileged tool can carry the token.\n", 0o644, user);
+
+  const cargo = {
+    files: [
+      { path: "crate/readme.txt", mode: 0o644, owner: user, content: "Packed cargo. Look one level deeper.\n" },
+      { path: "crate/inner/note.txt", mode: 0o644, owner: user, content: "The packed token:\nFLX-TARB-L7CX\n" },
+    ],
+  };
+  putFile(fs, "/grid/cargo/hold.tgz", "GRIDTAR\n" + JSON.stringify(cargo), 0o644, user);
+  putFile(fs, "/grid/cargo/packers-log.txt", "hold.tgz came in on the last haul.\n", 0o644, user);
+
+  putDir(fs, "/mnt", 0o755, "root");
+  putDir(fs, "/mnt/shelf", 0o755, "root");
+  putFile(fs, "/grid/shelf/notice.txt", "The shelf under /mnt is empty until a volume is attached.\n", 0o644, user);
+
+  putDir(fs, "/etc/cron.d", 0o755, "root");
+  putDir(fs, "/var/grid", 0o755, "root");
+  putDir(fs, "/var/grid/pulse", 0o755, "root");
+  putFile(fs, "/etc/cron.d/pulse-job", "*/5 * * * * root /usr/local/bin/pulse-write.sh >> /var/grid/pulse/last.log\n", 0o644, "root");
+  putFile(fs, "/var/grid/pulse/last.log", "pulse run 04:10\ntoken=FLX-CRON-V6HB\n", 0o644, "root");
+  putFile(fs, "/grid/clockworks/idle.txt", "The clocks here are quiet. The jobs live with the system scheduler.\n", 0o644, user);
+
+  putFile(fs, "/grid/cipher-well/drop.txt", "noise=ack\nretry=1\npayload: RkxYLUNJUEgtUDlaQQo=\nnoise=hold\n", 0o644, user);
+  putFile(fs, "/grid/cipher-well/readme.txt", "One field is encoded. The rest is noise.\n", 0o644, user);
+
+  putFile(fs, "/grid/storm/warning.txt", "An ion storm is in progress. It will not drop the token until it is stopped.\n", 0o644, user);
+  putFile(fs, "/grid/signal-tower/plaque.txt", "The beacon unit is called beacon. It is dark.\n", 0o644, user);
+  putFile(fs, "/grid/reef/notice.txt", "Something listens here besides ssh and http.\n", 0o644, user);
+
+  st.kv.grid_peer = "203.0.113.70";
+  st.kv.grid_port = "40113";
+  st.kv.grid_banner = "relay-banner FLX-PORT-H5YM";
+  st.kv.grid_disk = "/dev/sdd1";
+  st.kv.grid_mnt_name = "token";
+  st.kv.grid_mnt_body = "shelf token\nFLX-MNTS-J2QF\n";
+  st.kv.storm_armed = "1";
+  st.kv.jlog_beacon = "Nov 18 10:14:01 grid systemd[1]: Starting Grid beacon transmitter...\nNov 18 10:14:02 grid systemd[1]: Started Grid beacon transmitter.\nNov 18 10:14:03 grid beacon[2240]: cipher ready: FLX-JRNL-T8KQ";
+
+  st.services.beacon = { desc: "Grid beacon transmitter", active: false, enabled: false, masked: false, pid: 0, bin: "/usr/local/sbin/beacon", since: "08:02:11" };
+  st.procs.push({ pid: 2214, ppid: 1, user, name: "ion-storm", cmd: "/usr/local/bin/ion-storm --sector storm", cpu: 81.4, mem: 2.2, tty: "?", stat: "R", start: "10:02", time: "12:08", ni: 0 });
+  st.nextPid = Math.max(st.nextPid, 2300);
+
   void home;
   void stack;
 }
@@ -240,7 +425,7 @@ export function makeGridWorld(user: string) {
   const st = structuredClone(w.servers.Chicago);
   st.kv.ip = GRID_IP;
   st.kv.hn = "grid";
-  plantGrid(st.fs, name);
+  plantGrid(st, name);
   w.servers[GRID_HOST] = st;
   return w;
 }
@@ -318,6 +503,19 @@ export function gridExecute(w: World, raw: string, hist: string[]): { lines: Gri
     w.cwd = "/grid/gate";
     w.prevDir = homeOf(w.user);
     res.lines.push({ text: "You materialize at the Arrival Gate (/grid/gate). Type pwd and ls to look around.", kind: "sys" });
+  }
+  if (w.host === GRID_HOST || w.servers[GRID_HOST]) {
+    const st = w.servers[GRID_HOST];
+    if (st && st.kv.storm_armed === "1" && !st.procs.some((pr: { name: string }) => pr.name === "ion-storm")) {
+      st.fs["/grid/storm/afterimage"] = { type: "file", content: "The storm settles.\nFLX-KILL-R3VN\n", mode: 0o644, owner: w.user, group: w.user, attrs: "", mtime: "Nov 18 10:14" };
+      st.kv.storm_armed = "0";
+      res.lines.push({ text: "The ion storm stops. Something landed in /grid/storm.", kind: "sys" });
+    }
+    if (w.host === GRID_HOST) {
+      for (const line of res.lines) {
+        if (line.text.includes("10.0.0.12")) line.text = line.text.split("10.0.0.12").join("203.0.113.70");
+      }
+    }
   }
   return res;
 }
