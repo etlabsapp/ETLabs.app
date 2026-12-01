@@ -119,8 +119,11 @@ export default function CourseLabs() {
   const [editText, setEditText] = useState("");
   const [pick, setPick] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [justExplain, setJustExplain] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const currentTaskRef = useRef<HTMLDivElement>(null);
 
   const lab = labId != null ? labById(labId) : undefined;
   const step = lab ? Math.min(store.done[String(lab.id)] ?? 0, lab.tasks.length) : 0;
@@ -151,8 +154,12 @@ export default function CourseLabs() {
       persist(ns);
     }
     setLabId(nextLab.id);
-    try { window.history.replaceState(null, "", `#labs/${nextLab.id}`); } catch { /* ignore */ }
-    window.scrollTo({ top: 0 });
+    setListOpen(false);
+    if (reset) setJustExplain(null);
+    try {
+      window.history.replaceState(null, "", `#labs/${nextLab.id}`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    } catch { /* ignore */ }
   };
 
   useEffect(() => {
@@ -175,17 +182,45 @@ export default function CourseLabs() {
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lines, editPath]);
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(false), 900); return () => clearTimeout(t); }, [flash]);
   useEffect(() => {
+    if (!justExplain) return;
+    const t = setTimeout(() => setJustExplain(null), 6000);
+    return () => clearTimeout(t);
+  }, [justExplain]);
+  const focusCmd = () => {
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (!picked || labId == null) return;
+    currentTaskRef.current?.scrollIntoView({ block: "nearest" });
+  }, [step, picked, labId]);
+  useEffect(() => {
+    const root = document.documentElement;
     const vv = window.visualViewport;
-    if (!vv) return;
-    const onResize = () => { if (document.activeElement === inputRef.current) inputRef.current?.scrollIntoView({ block: "center" }); };
-    vv.addEventListener("resize", onResize);
-    return () => vv.removeEventListener("resize", onResize);
+    const sync = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      root.style.setProperty("--cl-vvh", `${Math.round(h)}px`);
+    };
+    sync();
+    vv?.addEventListener("resize", sync);
+    vv?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      vv?.removeEventListener("resize", sync);
+      vv?.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      root.style.removeProperty("--cl-vvh");
+    };
   }, []);
 
   const goList = () => {
     setLabId(null);
     setEditPath(null);
-    try { window.history.replaceState(null, "", "#labs"); } catch { /* ignore */ }
+    setJustExplain(null);
+    setListOpen(false);
+    try {
+      window.history.replaceState(null, "", "#labs");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    } catch { /* ignore */ }
     window.scrollTo({ top: 0 });
   };
 
@@ -217,14 +252,19 @@ export default function CourseLabs() {
     if (!lab) return;
     const nextStep = step + 1;
     persist({ done: { ...store.done, [String(lab.id)]: nextStep }, quiz: store.quiz });
-    if (cur) setExplains((e) => [...e, cur.explain]);
+    if (cur) {
+      setExplains((e) => [...e, cur.explain]);
+      setJustExplain(`${cur.short}: ${cur.explain}`);
+    }
     const lastTask = nextStep >= lab.tasks.length;
-    setFeedback({ ok: true, msg: lastTask ? (lab.checks.length ? "Tasks complete. Answer the short check below." : "Task complete. Lab finished.") : "Task complete." });
+    setFeedback({ ok: true, msg: lastTask ? (lab.checks.length ? "Tasks complete. Answer the short check." : "Task complete. Lab finished.") : "Task complete." });
     setShowHint(false);
     setFlash(true);
     setPick(null);
     setRevealed(false);
+    setListOpen(false);
     setLines((prev) => [...prev, ...msgLines].slice(-500));
+    focusCmd();
   };
 
   const submitCheck = () => {
@@ -315,6 +355,129 @@ export default function CourseLabs() {
   const ghost: CSSProperties = { minHeight: 44, borderRadius: 12, border: `1px solid ${U.edge}`, background: "rgba(255,255,255,0.03)", color: U.soft, fontSize: 15, fontWeight: 600, cursor: "pointer", padding: "0 16px" };
   const colorFor = (k: Line["kind"]) => (k === "sys" ? TT.dim : k === "ok" ? TT.green : k === "err" ? TT.red : k === "cmd" ? TT.cmd : TT.text);
 
+
+  const progressLabel = lab ? `Tasks ${Math.min(step, lab.tasks.length)}/${lab.tasks.length}` : "Tasks";
+
+  const renderJustExplain = () => (
+    justExplain ? <div className="cl-explain" role="status">{justExplain}</div> : null
+  );
+
+  const renderHint = () => (
+    <div className="cl-hint-wrap">
+      <button type="button" className="cl-hint-btn" onClick={() => setShowHint(!showHint)}>{showHint ? "Hide hint" : "Show hint"}</button>
+      {showHint && cur && <div className="cl-hint">{cur.hint}</div>}
+    </div>
+  );
+
+  const renderTaskLine = (i: number) => {
+    if (!lab) return null;
+    const tsk = lab.tasks[i];
+    const state = i < step ? "done" : i === step ? "now" : "next";
+    if (state !== "now") {
+      return (
+        <div key={i} className={"cl-tline cl-tline-" + state}>
+          <span className="cl-tmark">{state === "done" ? "\u2713" : i + 1}</span>
+          <span className="cl-ttext">{state === "done" ? tsk.short : `${tsk.short}: ${tsk.text}`}</span>
+        </div>
+      );
+    }
+    return (
+      <div key={i} ref={currentTaskRef} className="cl-tnow">
+        <div className="cl-tnow-head">
+          <span className="cl-tmark cl-tmark-now">{i + 1}</span>
+          <div className="cl-tnow-body">
+            <div className="cl-tnow-title">{tsk.short}</div>
+            <div className="cl-tnow-text">{tsk.text}</div>
+          </div>
+        </div>
+        {renderHint()}
+      </div>
+    );
+  };
+
+  const renderChecks = () => {
+    if (!lab || !tasksDone || lab.checks.length === 0) return null;
+    return (
+      <div className="cl-checks">
+        <div className="cl-checks-label">QUESTION CHECK · {Math.min(quizStep, lab.checks.length)}/{lab.checks.length}</div>
+        {lab.checks.map((q, i) => {
+          const state = i < quizStep ? "done" : i === quizStep ? "now" : "next";
+          if (state === "next") return null;
+          if (state === "done") {
+            return <div key={i} className="cl-tline cl-tline-done"><span className="cl-tmark">{"\u2713"}</span><span className="cl-ttext">{q.stem}</span></div>;
+          }
+          return (
+            <div key={i}>
+              <div className="cl-tnow-text" style={{ fontWeight: 700, marginBottom: 8 }}>{q.stem}</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {q.options.map((opt, oi) => {
+                  const chosen = pick === oi;
+                  const show = revealed && chosen;
+                  const good = oi === q.answer;
+                  const border = show ? (good ? U.green : U.red) : chosen ? U.cyan : U.edge;
+                  return (
+                    <button key={oi} type="button" onClick={() => { if (!revealed) { setPick(oi); setFeedback(null); } }}
+                      style={{ textAlign: "left", minHeight: 44, borderRadius: 12, border: `1px solid ${border}`, background: show && good ? "rgba(52,211,153,0.1)" : show ? "rgba(248,113,113,0.08)" : chosen ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.03)", color: U.ink, font: "inherit", fontSize: 14, lineHeight: 1.4, padding: "8px 10px", cursor: revealed ? "default" : "pointer" }}>
+                      <span style={{ fontFamily: mono, fontWeight: 700, marginRight: 8 }}>{String.fromCharCode(65 + oi)}</span>{opt.text}
+                    </button>
+                  );
+                })}
+              </div>
+              {revealed && pick != null && (
+                <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.45, color: U.soft }}>{curCheck && pick === curCheck.answer ? curCheck.options[curCheck.answer].why : curCheck?.options[pick ?? 0]?.why}</div>
+              )}
+              <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {!revealed && <button type="button" disabled={pick == null} onClick={submitCheck} style={{ ...ghost, minHeight: 40, color: "#04121a", background: pick == null ? U.edge : U.cyan, border: "none", fontWeight: 800 }}>Check answer</button>}
+                {revealed && pick === curCheck?.answer && quizStep + 1 < lab.checks.length && (
+                  <button type="button" onClick={nextCheck} style={{ ...ghost, minHeight: 40, color: "#04121a", background: U.cyan, border: "none", fontWeight: 800 }}>Next question</button>
+                )}
+                {revealed && pick !== curCheck?.answer && (
+                  <button type="button" onClick={() => { setPick(null); setRevealed(false); setFeedback(null); }} style={{ ...ghost, minHeight: 40 }}>Try again</button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {done && <div style={{ marginTop: 10, color: U.green, fontWeight: 700, fontSize: 14 }}>Lab complete. You can restart it, or go back to the list for the next lab.</div>}
+      </div>
+    );
+  };
+
+  const renderTaskList = () => lab ? lab.tasks.map((_, i) => renderTaskLine(i)) : null;
+
+  const renderCurrentCard = () => (
+    <div className="cl-current">
+      <div className="cl-current-top">
+        <button type="button" className="cl-pill" aria-expanded={listOpen} aria-controls="cl-tasksheet" onClick={() => setListOpen((v) => !v)}>
+          {progressLabel}
+        </button>
+        {cur && <div className="cl-current-kicker">Current</div>}
+        {tasksDone && !curCheck && done && <div className="cl-current-kicker">Complete</div>}
+        {curCheck && <div className="cl-current-kicker">Check</div>}
+      </div>
+      {listOpen && (
+        <div id="cl-tasksheet" className="cl-tasksheet">
+          {renderTaskList()}
+        </div>
+      )}
+      {renderJustExplain()}
+      {feedback && !feedback.ok && <div className="cl-feed cl-feed-bad">{feedback.msg}</div>}
+      {cur && !listOpen && (
+        <div className="cl-tnow cl-tnow-solo">
+          <div className="cl-tnow-head">
+            <span className="cl-tmark cl-tmark-now">{step + 1}</span>
+            <div className="cl-tnow-body">
+              <div className="cl-tnow-title">{cur.short}</div>
+              <div className="cl-tnow-text">{cur.text}</div>
+            </div>
+          </div>
+          {renderHint()}
+        </div>
+      )}
+      {(!listOpen || tasksDone) && renderChecks()}
+    </div>
+  );
+
   if (!picked) {
     return (
       <div className="cl-wrap">
@@ -382,133 +545,68 @@ export default function CourseLabs() {
   }
 
   return (
-    <div className="cl-wrap">
+    <div className="cl-workspace">
       <style>{css}</style>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 12 }}>
-        <button type="button" onClick={goList} style={ghost}>{"\u2190"} All labs</button>
-        <button type="button" onClick={() => openLab(lab, user, 0, true)} style={ghost}>Restart lab</button>
-        <span style={{ fontSize: 12, letterSpacing: "0.12em", fontWeight: 700, color: U.violet, border: "1px solid rgba(167,139,250,0.4)", background: "rgba(167,139,250,0.08)", padding: "4px 10px", borderRadius: 999 }}>SIMULATION</span>
+      <div className="cl-toolbar">
+        <div className="cl-toolbar-row">
+          <button type="button" onClick={goList} style={ghost}>{"\u2190"} All labs</button>
+          <button type="button" onClick={() => openLab(lab, user, 0, true)} style={ghost}>Restart lab</button>
+          <span className="cl-sim">SIMULATION</span>
+        </div>
+        <div className="cl-toolbar-meta">{lab.section} · {coverageLabel(lab.id)}</div>
+        <h2 className="cl-toolbar-title">{lab.title}</h2>
       </div>
-      <div style={{ fontSize: 12, letterSpacing: "0.14em", color: U.cyan, fontWeight: 700, marginBottom: 4 }}>{lab.section} · {coverageLabel(lab.id)}</div>
-      <h2 style={{ margin: "0 0 8px", fontSize: 24, letterSpacing: "-0.02em" }}>{lab.title}</h2>
-      <p style={{ color: U.soft, fontSize: 15, lineHeight: 1.5, margin: "0 0 16px" }}>{lab.scenario}</p>
 
-      <div style={{ ...panel, marginBottom: 16 }}>
-        <div style={{ fontSize: 11, letterSpacing: "0.14em", color: U.faint, fontWeight: 700, marginBottom: 10 }}>TASKS · {Math.min(step, lab.tasks.length)}/{lab.tasks.length}</div>
-        {lab.tasks.map((t, i) => {
-          const state = i < step ? "done" : i === step ? "now" : "next";
-          const c = state === "done" ? U.green : state === "now" ? U.cyan : U.faint;
-          return (
-            <div key={i} style={{ padding: "10px 0", borderTop: i ? `1px solid ${U.edge}` : "none" }}>
-              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <div style={{ width: 28, height: 28, borderRadius: 14, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13, color: state === "next" ? U.faint : "#04121a", background: state === "next" ? "transparent" : c, border: `2px solid ${c}` }}>{state === "done" ? "\u2713" : i + 1}</div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: state === "now" ? 700 : 600, fontSize: 16, color: state === "next" ? U.faint : U.ink, lineHeight: 1.35 }}>{t.short}: {t.text}</div>
-                  {state === "done" && explains[i] && <div style={{ marginTop: 6, fontSize: 14, color: U.soft, lineHeight: 1.45 }}>{explains[i]}</div>}
-                  {state === "now" && (
-                    <div style={{ marginTop: 10 }}>
-                      <button type="button" style={{ ...ghost, color: showHint ? U.violet : U.soft, borderColor: showHint ? "rgba(167,139,250,0.5)" : U.edge }} onClick={() => setShowHint(!showHint)}>{showHint ? "Hide hint" : "Show hint"}</button>
-                      {showHint && <div style={{ marginTop: 8, fontSize: 14, color: U.ink, lineHeight: 1.45, padding: "8px 10px", borderRadius: 10, background: "rgba(167,139,250,0.08)", border: "1px solid rgba(167,139,250,0.3)" }}>{t.hint}</div>}
-                    </div>
-                  )}
+      <div className="cl-split">
+        <aside className="cl-tasks">
+          <div className="cl-tasks-label">{progressLabel}</div>
+          {renderJustExplain()}
+          {feedback && !feedback.ok && <div className="cl-feed cl-feed-bad">{feedback.msg}</div>}
+          <div className="cl-tasks-scroll">
+            {renderTaskList()}
+            {renderChecks()}
+          </div>
+        </aside>
+
+        <div className="cl-term-col">
+          <div className="cl-term" style={{ borderColor: flash ? U.green : U.edge, boxShadow: flash ? "0 0 0 3px rgba(52,211,153,0.25), 0 10px 30px rgba(0,0,0,0.35)" : "0 10px 30px rgba(0,0,0,0.35)" }}>
+            <div className="cl-term-bar">
+              <span className="cl-dot" style={{ background: "#ff5f57" }} />
+              <span className="cl-dot" style={{ background: "#febc2e" }} />
+              <span className="cl-dot" style={{ background: "#28c840" }} />
+              <span className="cl-term-host">{world.host ? `${world.user}@${SERVERS.find((s) => s.name === world.host)?.ip ?? world.host}` : `${world.user}@laptop`}</span>
+              <span className="cl-term-note">Tab completes · output is illustrative</span>
+            </div>
+            <div ref={scrollRef} className="cl-scroll">
+              {lines.map((l, i) => <div key={i} style={{ color: colorFor(l.kind) }}>{l.text}</div>)}
+            </div>
+            {editPath && (
+              <div className="cl-editor">
+                <div className="cl-editor-label">Editing {editPath} (simulated)</div>
+                <textarea value={editText} onChange={(e) => setEditText(e.target.value)} rows={6}
+                  style={{ width: "100%", borderRadius: 10, border: "1px solid #30363d", background: "#0d1117", color: U.ink, fontFamily: mono, fontSize: 13, padding: 10, resize: "vertical" }} />
+                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                  <button type="button" onClick={saveEditor} style={{ ...ghost, color: "#04121a", background: U.cyan, border: "none", fontWeight: 800 }}>Save</button>
+                  <button type="button" onClick={() => setEditPath(null)} style={ghost}>Cancel</button>
                 </div>
               </div>
+            )}
+            <div className="cl-mobile-task">{renderCurrentCard()}</div>
+            <div className="cl-composer">
+              <div className="cl-prompt">{prompt}</div>
+              <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={onKey}
+                aria-label="Command" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off"
+                placeholder="type a command" enterKeyHint="go"
+                className="cl-input" />
             </div>
-          );
-        })}
-        {tasksDone && lab.checks.length > 0 && (
-          <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${U.edge}` }}>
-            <div style={{ fontSize: 11, letterSpacing: "0.14em", color: U.faint, fontWeight: 700, marginBottom: 10 }}>QUESTION CHECK · {Math.min(quizStep, lab.checks.length)}/{lab.checks.length}</div>
-            {lab.checks.map((q, i) => {
-              const state = i < quizStep ? "done" : i === quizStep ? "now" : "next";
-              if (state === "next") return null;
-              if (state === "done") {
-                return <div key={i} style={{ fontSize: 14, color: U.green, marginBottom: 8 }}>{"\u2713"} {i + 1}. {q.stem}</div>;
-              }
-              return (
-                <div key={i}>
-                  <div style={{ fontWeight: 700, fontSize: 16, lineHeight: 1.4, marginBottom: 12 }}>{q.stem}</div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {q.options.map((opt, oi) => {
-                      const chosen = pick === oi;
-                      const show = revealed && chosen;
-                      const good = oi === q.answer;
-                      const border = show ? (good ? U.green : U.red) : chosen ? U.cyan : U.edge;
-                      return (
-                        <button key={oi} type="button" onClick={() => { if (!revealed) { setPick(oi); setFeedback(null); } }}
-                          style={{ textAlign: "left", minHeight: 48, borderRadius: 12, border: `1px solid ${border}`, background: show && good ? "rgba(52,211,153,0.1)" : show ? "rgba(248,113,113,0.08)" : chosen ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.03)", color: U.ink, font: "inherit", fontSize: 15, lineHeight: 1.4, padding: "10px 12px", cursor: revealed ? "default" : "pointer" }}>
-                          <span style={{ fontFamily: mono, fontWeight: 700, marginRight: 8 }}>{String.fromCharCode(65 + oi)}</span>{opt.text}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {revealed && pick != null && (
-                    <div style={{ marginTop: 10, fontSize: 14, lineHeight: 1.45, color: U.soft }}>{curCheck && pick === curCheck.answer ? curCheck.options[curCheck.answer].why : curCheck?.options[pick ?? 0]?.why}</div>
-                  )}
-                  <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {!revealed && <button type="button" disabled={pick == null} onClick={submitCheck} style={{ ...ghost, color: "#04121a", background: pick == null ? U.edge : U.cyan, border: "none", fontWeight: 800 }}>Check answer</button>}
-                    {revealed && pick === curCheck?.answer && quizStep + 1 < lab.checks.length && (
-                      <button type="button" onClick={nextCheck} style={{ ...ghost, color: "#04121a", background: U.cyan, border: "none", fontWeight: 800 }}>Next question</button>
-                    )}
-                    {revealed && pick !== curCheck?.answer && (
-                      <button type="button" onClick={() => { setPick(null); setRevealed(false); setFeedback(null); }} style={ghost}>Try again</button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {done && (
-          <div style={{ marginTop: 12, color: U.green, fontWeight: 700 }}>Lab complete. You can restart it, or go back to the list for the next lab.</div>
-        )}
-        {feedback && (
-          <div style={{ marginTop: 10, display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 500, padding: "6px 12px", borderRadius: 10, color: feedback.ok ? U.green : U.amber, background: feedback.ok ? "rgba(52,211,153,0.1)" : "rgba(251,191,36,0.1)", border: `1px solid ${feedback.ok ? "rgba(52,211,153,0.35)" : "rgba(251,191,36,0.35)"}` }}>
-            {feedback.ok ? "\u2713" : "!"} {feedback.msg}
-          </div>
-        )}
-      </div>
-
-      <div className="cl-term" style={{ ...panel, padding: 0, overflow: "hidden", borderColor: flash ? U.green : U.edge, boxShadow: flash ? "0 0 0 3px rgba(52,211,153,0.25), 0 10px 30px rgba(0,0,0,0.35)" : panel.boxShadow }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", background: "#161b22", borderBottom: "1px solid #30363d" }}>
-          <span style={{ width: 10, height: 10, borderRadius: 5, background: "#ff5f57" }} />
-          <span style={{ width: 10, height: 10, borderRadius: 5, background: "#febc2e" }} />
-          <span style={{ width: 10, height: 10, borderRadius: 5, background: "#28c840" }} />
-          <span style={{ marginLeft: 8, fontSize: 12, color: TT.dim, fontFamily: mono }}>{world.host ? `${world.user}@${SERVERS.find((s) => s.name === world.host)?.ip ?? world.host}` : `${world.user}@laptop`}</span>
-        </div>
-        <div ref={scrollRef} className="cl-scroll" style={{ maxHeight: 360, overflow: "auto", padding: "12px 14px", background: "#0d1117", fontFamily: mono, fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-          {lines.map((l, i) => <div key={i} style={{ color: colorFor(l.kind) }}>{l.text}</div>)}
-        </div>
-        {editPath && (
-          <div style={{ padding: 12, borderTop: "1px solid #30363d", background: "#161b22" }}>
-            <div style={{ fontSize: 12, color: U.soft, marginBottom: 6, fontFamily: mono }}>Editing {editPath} (simulated)</div>
-            <textarea value={editText} onChange={(e) => setEditText(e.target.value)} rows={8}
-              style={{ width: "100%", borderRadius: 10, border: "1px solid #30363d", background: "#0d1117", color: U.ink, fontFamily: mono, fontSize: 13, padding: 10, resize: "vertical" }} />
-            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-              <button type="button" onClick={saveEditor} style={{ ...ghost, color: "#04121a", background: U.cyan, border: "none", fontWeight: 800 }}>Save</button>
-              <button type="button" onClick={() => setEditPath(null)} style={ghost}>Cancel</button>
+            <div className="cl-chips">
+              {["Run", ...lab.chips].map((c) => (
+                <button key={c} type="button" onClick={() => c === "Run" ? run() : insert(c === "ssh" ? `ssh ${user}@` : c)}
+                  className={c === "Run" ? "cl-chip cl-chip-run" : "cl-chip"}>{c}</button>
+              ))}
             </div>
           </div>
-        )}
-        <div style={{ display: "flex", gap: 8, padding: "10px 12px calc(10px + env(safe-area-inset-bottom))", background: "#161b22", borderTop: "1px solid #30363d", alignItems: "center" }}>
-          <div style={{ fontFamily: mono, fontSize: 12, color: U.cyan, flexShrink: 0, maxWidth: "42%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{prompt}</div>
-          <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={onKey}
-            aria-label="Command" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off"
-            placeholder="type a command" enterKeyHint="go"
-            style={{ flex: 1, minWidth: 0, minHeight: 44, border: "none", background: "transparent", color: U.ink, fontFamily: mono, fontSize: 16 }} />
         </div>
-        <div className="cl-chips" style={{ display: "flex", gap: 8, overflowX: "auto", padding: "0 12px 12px", background: "#161b22", WebkitOverflowScrolling: "touch" }}>
-          {["Run", ...lab.chips].map((c) => (
-            <button key={c} type="button" onClick={() => c === "Run" ? run() : insert(c === "ssh" ? `ssh ${user}@` : c)}
-              style={{ flex: "0 0 auto", minHeight: 44, minWidth: 44, padding: "0 14px", borderRadius: 10, border: "1px solid #30363d", background: c === "Run" ? U.cyan : "#0d1117", color: c === "Run" ? "#04121a" : "#e6edf3", font: "600 15px " + mono, cursor: "pointer" }}>{c}</button>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ marginTop: 14, fontSize: 12, color: U.faint, lineHeight: 1.6 }}>
-        Host for these labs: <span style={{ fontFamily: mono, color: U.soft }}>{CHI_HOST} {SERVERS.find((s) => s.name === CHI_HOST)?.ip}</span>
-        {" · "}Tab completes names{" · "}all output is illustrative
-        {" · "}<button type="button" onClick={changeUser} style={{ background: "none", border: "none", color: U.cyan, cursor: "pointer", font: "inherit", padding: 0, textDecoration: "underline" }}>Change name</button>
       </div>
     </div>
   );
@@ -518,9 +616,71 @@ const css = `
   .cl-wrap{max-width:720px;margin:0 auto}
   .cl-list{display:flex;flex-direction:column;gap:12px}
   .cl-card{font:inherit}
-  .cl-scroll{-webkit-overflow-scrolling:touch}
+  .cl-workspace{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  .cl-toolbar{flex-shrink:0}
+  .cl-toolbar-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .cl-toolbar-meta{font-size:11px;letter-spacing:0.14em;color:${U.cyan};font-weight:700;margin-top:6px}
+  .cl-toolbar-title{margin:2px 0 0;font-size:18px;letter-spacing:-0.02em;line-height:1.2}
+  .cl-sim{font-size:11px;letter-spacing:0.12em;font-weight:700;color:${U.violet};border:1px solid rgba(167,139,250,0.4);background:rgba(167,139,250,0.08);padding:4px 10px;border-radius:999px}
+  .cl-split{flex:1;min-height:0;display:flex;flex-direction:column}
+  .cl-tasks{display:none}
+  .cl-term-col{flex:1;min-height:0;display:flex;flex-direction:column}
+  .cl-term{flex:1;min-height:0;display:flex;flex-direction:column;background:${U.panel};border:1px solid ${U.edge};border-radius:16px;overflow:hidden}
+  .cl-term-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#161b22;border-bottom:1px solid #30363d;flex-shrink:0}
+  .cl-dot{width:10px;height:10px;border-radius:5px;flex-shrink:0}
+  .cl-term-host{margin-left:8px;font-size:12px;color:${TT.dim};font-family:${mono};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cl-term-note{margin-left:auto;font-size:11px;color:${U.faint};white-space:nowrap}
+  .cl-scroll{flex:1;min-height:80px;overflow:auto;padding:10px 14px;background:#0d1117;font-family:${mono};font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;-webkit-overflow-scrolling:touch}
+  .cl-editor{padding:10px 12px;border-top:1px solid #30363d;background:#161b22;flex-shrink:0}
+  .cl-editor-label{font-size:12px;color:${U.soft};margin-bottom:6px;font-family:${mono}}
+  .cl-mobile-task{flex-shrink:0;border-top:1px solid #30363d;background:#161b22}
+  .cl-current{padding:8px 12px 10px}
+  .cl-current-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .cl-current-kicker{font-size:11px;letter-spacing:0.12em;font-weight:700;color:${U.faint};text-transform:uppercase}
+  .cl-pill{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid ${U.edge};background:rgba(34,211,238,0.1);color:${U.cyan};font:700 12px ${mono};cursor:pointer}
+  .cl-tasksheet{max-height:32vh;overflow:auto;margin:0 0 8px;padding:6px 0;border:1px solid ${U.edge};border-radius:10px;background:#0d1117}
+  .cl-tline{display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:13px;line-height:1.3;min-height:0}
+  .cl-tline-done{color:${U.green}}
+  .cl-tline-next{color:${U.faint}}
+  .cl-ttext{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .cl-tmark{width:22px;height:22px;border-radius:11px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:2px solid ${U.faint};color:${U.faint}}
+  .cl-tline-done .cl-tmark{border-color:${U.green};color:#04121a;background:${U.green}}
+  .cl-tmark-now{border-color:${U.cyan};background:${U.cyan};color:#04121a}
+  .cl-tnow{padding:4px 0 0}
+  .cl-tnow-head{display:flex;gap:8px;align-items:flex-start}
+  .cl-tnow-body{min-width:0;flex:1}
+  .cl-tnow-title{font-weight:800;font-size:15px;line-height:1.2;color:${U.ink}}
+  .cl-tnow-text{font-size:14px;line-height:1.35;color:${U.soft};margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cl-hint-wrap{margin-top:8px}
+  .cl-hint-btn{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid ${U.edge};background:rgba(255,255,255,0.03);color:${U.soft};font:600 14px inherit;cursor:pointer}
+  .cl-hint{margin-top:6px;font-size:13px;color:${U.ink};line-height:1.4;padding:8px 10px;border-radius:10px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.3)}
+  .cl-explain{margin:4px 0 8px;font-size:13px;line-height:1.4;color:${U.green};background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.35);border-radius:10px;padding:7px 10px}
+  .cl-feed{font-size:13px;line-height:1.35;padding:6px 10px;border-radius:10px;margin:4px 0 8px}
+  .cl-feed-bad{color:${U.amber};background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.35)}
+  .cl-checks{margin-top:8px}
+  .cl-checks-label{font-size:11px;letter-spacing:0.14em;color:${U.faint};font-weight:700;margin-bottom:8px}
+  .cl-composer{display:flex;gap:8px;padding:8px 12px;background:#161b22;border-top:1px solid #30363d;align-items:center;flex-shrink:0}
+  .cl-prompt{font-family:${mono};font-size:12px;color:${U.cyan};flex-shrink:0;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cl-input{flex:1;min-width:0;min-height:44px;border:none;background:transparent;color:${U.ink};font-family:${mono};font-size:16px}
+  .cl-chips{display:flex;gap:8px;overflow-x:auto;padding:0 12px 10px;background:#161b22;flex-shrink:0;-webkit-overflow-scrolling:touch}
+  .cl-chip{flex:0 0 auto;min-height:40px;min-width:40px;padding:0 12px;border-radius:10px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font:600 14px ${mono};cursor:pointer}
+  .cl-chip-run{background:${U.cyan};color:#04121a;border-color:${U.cyan}}
   @media (min-width:721px){
     .cl-list{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    .cl-scroll{max-height:440px !important}
+  }
+  @media (min-width:900px){
+    .cl-split{display:grid;grid-template-columns:minmax(280px, 36%) minmax(0, 1fr);gap:12px;align-items:stretch}
+    .cl-tasks{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:${U.panel};border:1px solid ${U.edge};border-radius:16px;padding:12px 12px 10px;box-shadow:0 10px 30px rgba(0,0,0,0.35)}
+    .cl-tasks-label{font-size:11px;letter-spacing:0.14em;color:${U.faint};font-weight:700;margin-bottom:8px;flex-shrink:0}
+    .cl-tasks-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+    .cl-mobile-task{display:none}
+    .cl-tnow{padding:8px 4px;margin:4px 0;border-radius:10px;background:rgba(34,211,238,0.06);border:1px solid rgba(34,211,238,0.25)}
+    .cl-tnow-text{-webkit-line-clamp:4}
+    .cl-toolbar-title{font-size:20px}
+    .cl-term-note{display:inline}
+  }
+  @media (max-width:899px){
+    .cl-term-note{display:none}
+    .cl-toolbar-title{font-size:16px}
   }
 `;
