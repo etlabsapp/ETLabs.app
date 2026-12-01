@@ -1,0 +1,1606 @@
+{
+  "version": 1,
+  "total": 250,
+  "labs": [
+    {
+      "id": 1,
+      "title": "Basic Linux Concepts",
+      "count": 9,
+      "strong": 7,
+      "loose": 2
+    },
+    {
+      "id": 2,
+      "title": "Users and Groups",
+      "count": 18,
+      "strong": 18,
+      "loose": 0
+    },
+    {
+      "id": 3,
+      "title": "Permissions",
+      "count": 12,
+      "strong": 12,
+      "loose": 0
+    },
+    {
+      "id": 4,
+      "title": "File Management",
+      "count": 10,
+      "strong": 8,
+      "loose": 2
+    },
+    {
+      "id": 5,
+      "title": "Text Files and Backup",
+      "count": 7,
+      "strong": 4,
+      "loose": 3
+    },
+    {
+      "id": 6,
+      "title": "Software",
+      "count": 9,
+      "strong": 7,
+      "loose": 2
+    },
+    {
+      "id": 7,
+      "title": "Storage",
+      "count": 12,
+      "strong": 6,
+      "loose": 6
+    },
+    {
+      "id": 8,
+      "title": "Kernel and Processes",
+      "count": 35,
+      "strong": 23,
+      "loose": 12
+    },
+    {
+      "id": 9,
+      "title": "Services",
+      "count": 19,
+      "strong": 14,
+      "loose": 5
+    },
+    {
+      "id": 10,
+      "title": "Networking",
+      "count": 45,
+      "strong": 44,
+      "loose": 1
+    },
+    {
+      "id": 11,
+      "title": "Security",
+      "count": 22,
+      "strong": 15,
+      "loose": 7
+    },
+    {
+      "id": 12,
+      "title": "Installing Linux",
+      "count": 5,
+      "strong": 2,
+      "loose": 3
+    },
+    {
+      "id": 13,
+      "title": "Scripting and Git",
+      "count": 27,
+      "strong": 22,
+      "loose": 5
+    },
+    {
+      "id": 14,
+      "title": "Containers and Automation",
+      "count": 20,
+      "strong": 15,
+      "loose": 5
+    }
+  ],
+  "questions": [
+    {
+      "id": "a1",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "chattr attributes"
+    },
+    {
+      "id": "a2",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "group membership and login sessions"
+    },
+    {
+      "id": "a3",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "PATH and export"
+    },
+    {
+      "id": "a4",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "sudo and privilege escalation"
+    },
+    {
+      "id": "a5",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "sudo and privilege escalation"
+    },
+    {
+      "id": "a6",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "PATH and export"
+    },
+    {
+      "id": "a7",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "PATH and export"
+    },
+    {
+      "id": "a8",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "password aging (chage)"
+    },
+    {
+      "id": "a9",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "group membership and login sessions"
+    },
+    {
+      "id": "a10",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "find and chmod"
+    },
+    {
+      "id": "a11",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "ACLs"
+    },
+    {
+      "id": "a12",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "locking and service accounts"
+    },
+    {
+      "id": "a13",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "logged-in sessions (w)"
+    },
+    {
+      "id": "a14",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "sudo and privilege escalation"
+    },
+    {
+      "id": "a15",
+      "lab": 7,
+      "fit": "loose",
+      "topic": "mount options (noexec)"
+    },
+    {
+      "id": "a16",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "locking and service accounts"
+    },
+    {
+      "id": "a17",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "shell variables and export"
+    },
+    {
+      "id": "a18",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "setgid on shared directories"
+    },
+    {
+      "id": "a19",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "usermod and groups"
+    },
+    {
+      "id": "a20",
+      "lab": 9,
+      "fit": "loose",
+      "topic": "login sessions (loginctl)"
+    },
+    {
+      "id": "a21",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "shell profile and environment"
+    },
+    {
+      "id": "a22",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "getent and account lookup"
+    },
+    {
+      "id": "a23",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "locking and service accounts"
+    },
+    {
+      "id": "a24",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "password aging (chage)"
+    },
+    {
+      "id": "a25",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "usermod and groups"
+    },
+    {
+      "id": "a26",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "password aging (chage)"
+    },
+    {
+      "id": "a27",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "chattr attributes"
+    },
+    {
+      "id": "a28",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "sudo and privilege escalation"
+    },
+    {
+      "id": "b1",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "CPU load and performance"
+    },
+    {
+      "id": "b2",
+      "lab": 5,
+      "fit": "loose",
+      "topic": "archives (cpio)"
+    },
+    {
+      "id": "b3",
+      "lab": 7,
+      "fit": "strong",
+      "topic": "LVM"
+    },
+    {
+      "id": "b4",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "setgid on shared directories"
+    },
+    {
+      "id": "b5",
+      "lab": 7,
+      "fit": "strong",
+      "topic": "LVM"
+    },
+    {
+      "id": "b6",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "b7",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "directory services (SSSD / Kerberos / LDAP)"
+    },
+    {
+      "id": "b8",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "directory services (SSSD / Kerberos / LDAP)"
+    },
+    {
+      "id": "b9",
+      "lab": 7,
+      "fit": "loose",
+      "topic": "hardware (SAN / SCSI disks)"
+    },
+    {
+      "id": "b10",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "file type identification"
+    },
+    {
+      "id": "b11",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "wc and pipelines"
+    },
+    {
+      "id": "b12",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemd targets"
+    },
+    {
+      "id": "b13",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "boot or kernel troubleshooting (dmesg)"
+    },
+    {
+      "id": "b14",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "job control"
+    },
+    {
+      "id": "b15",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "CPU load and performance"
+    },
+    {
+      "id": "b16",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemctl status and units"
+    },
+    {
+      "id": "b17",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "b18",
+      "lab": 7,
+      "fit": "loose",
+      "topic": "disk imaging (dd)"
+    },
+    {
+      "id": "b19",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "cron"
+    },
+    {
+      "id": "b20",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "yum/dnf history and repos"
+    },
+    {
+      "id": "b21",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "remove directories"
+    },
+    {
+      "id": "b22",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "hardware (firmware / DMI)"
+    },
+    {
+      "id": "b23",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "kernel tuning (sysctl / memory)"
+    },
+    {
+      "id": "b24",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "tail and tee"
+    },
+    {
+      "id": "b25",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "symbolic links"
+    },
+    {
+      "id": "b26",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "chown"
+    },
+    {
+      "id": "b27",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "sed and tr"
+    },
+    {
+      "id": "b28",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "filesystem hierarchy"
+    },
+    {
+      "id": "b29",
+      "lab": 5,
+      "fit": "loose",
+      "topic": "archives (7-zip)"
+    },
+    {
+      "id": "b30",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "output redirection"
+    },
+    {
+      "id": "b31",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "cron"
+    },
+    {
+      "id": "b32",
+      "lab": 7,
+      "fit": "loose",
+      "topic": "disk imaging (dd)"
+    },
+    {
+      "id": "b33",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "symbolic links"
+    },
+    {
+      "id": "b34",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "CPU load and performance"
+    },
+    {
+      "id": "b35",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "open files (lsof/fuser)"
+    },
+    {
+      "id": "b36",
+      "lab": 7,
+      "fit": "strong",
+      "topic": "lsblk and disk usage"
+    },
+    {
+      "id": "b37",
+      "lab": 7,
+      "fit": "strong",
+      "topic": "lsblk and disk usage"
+    },
+    {
+      "id": "b38",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "memory, OOM, and leaks"
+    },
+    {
+      "id": "b39",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "priority (nice/renice)"
+    },
+    {
+      "id": "b40",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemd timers"
+    },
+    {
+      "id": "b41",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "yum/dnf history and repos"
+    },
+    {
+      "id": "b42",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "b43",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "boot or kernel troubleshooting (dmesg)"
+    },
+    {
+      "id": "b44",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "top and process listing"
+    },
+    {
+      "id": "b45",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "packet capture and sockets"
+    },
+    {
+      "id": "b46",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "bash loops and if"
+    },
+    {
+      "id": "b47",
+      "lab": 6,
+      "fit": "loose",
+      "topic": "downloading software (wget)"
+    },
+    {
+      "id": "b48",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "signals and kill"
+    },
+    {
+      "id": "b49",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "b50",
+      "lab": 1,
+      "fit": "strong",
+      "topic": "filesystem hierarchy"
+    },
+    {
+      "id": "b51",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "b52",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "yum/dnf history and repos"
+    },
+    {
+      "id": "b53",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "SUID"
+    },
+    {
+      "id": "b54",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemctl status and units"
+    },
+    {
+      "id": "b55",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "b56",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "unit ordering and reload"
+    },
+    {
+      "id": "b57",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "chmod"
+    },
+    {
+      "id": "b58",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "umask"
+    },
+    {
+      "id": "b59",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "sed and tr"
+    },
+    {
+      "id": "b60",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemd timers"
+    },
+    {
+      "id": "b61",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemctl status and units"
+    },
+    {
+      "id": "b62",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "routing and forwarding"
+    },
+    {
+      "id": "b63",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "open files (lsof/fuser)"
+    },
+    {
+      "id": "b64",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "directory services (SSSD / Kerberos / LDAP)"
+    },
+    {
+      "id": "b65",
+      "lab": 6,
+      "fit": "loose",
+      "topic": "building from source"
+    },
+    {
+      "id": "b66",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "kernel modules"
+    },
+    {
+      "id": "b67",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "kernel modules"
+    },
+    {
+      "id": "b68",
+      "lab": 4,
+      "fit": "loose",
+      "topic": "comparing files (diff)"
+    },
+    {
+      "id": "b69",
+      "lab": 7,
+      "fit": "strong",
+      "topic": "lsblk and disk usage"
+    },
+    {
+      "id": "b70",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "/proc and process state"
+    },
+    {
+      "id": "b71",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "/proc and process state"
+    },
+    {
+      "id": "b72",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "unit ordering and reload"
+    },
+    {
+      "id": "b73",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "hardware / kernel panic"
+    },
+    {
+      "id": "b74",
+      "lab": 5,
+      "fit": "strong",
+      "topic": "tar archives"
+    },
+    {
+      "id": "b75",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "performance (storage I/O)"
+    },
+    {
+      "id": "b76",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "apt-mark hold"
+    },
+    {
+      "id": "b77",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "signals and kill"
+    },
+    {
+      "id": "b78",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "ACLs"
+    },
+    {
+      "id": "b79",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "yum/dnf history and repos"
+    },
+    {
+      "id": "b80",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "SELinux"
+    },
+    {
+      "id": "b81",
+      "lab": 1,
+      "fit": "loose",
+      "topic": "time and timezone"
+    },
+    {
+      "id": "b82",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "memory, OOM, and leaks"
+    },
+    {
+      "id": "b83",
+      "lab": 5,
+      "fit": "strong",
+      "topic": "tar archives"
+    },
+    {
+      "id": "b84",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "systemctl status and units"
+    },
+    {
+      "id": "b85",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH key algorithms"
+    },
+    {
+      "id": "b86",
+      "lab": 4,
+      "fit": "strong",
+      "topic": "grep"
+    },
+    {
+      "id": "b87",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "memory, OOM, and leaks"
+    },
+    {
+      "id": "b88",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "b89",
+      "lab": 9,
+      "fit": "loose",
+      "topic": "boot performance (systemd-analyze)"
+    },
+    {
+      "id": "b90",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "b91",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "top and process listing"
+    },
+    {
+      "id": "b92",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "hardware / kernel panic"
+    },
+    {
+      "id": "b93",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "sed and tr"
+    },
+    {
+      "id": "b94",
+      "lab": 7,
+      "fit": "strong",
+      "topic": "LVM"
+    },
+    {
+      "id": "b95",
+      "lab": 1,
+      "fit": "loose",
+      "topic": "time and timezone"
+    },
+    {
+      "id": "b96",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "SUID"
+    },
+    {
+      "id": "b97",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "memory, OOM, and leaks"
+    },
+    {
+      "id": "b98",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "hardware (sensors)"
+    },
+    {
+      "id": "b99",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "top and process listing"
+    },
+    {
+      "id": "b100",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "memory, OOM, and leaks"
+    },
+    {
+      "id": "c1",
+      "lab": 14,
+      "fit": "loose",
+      "topic": "kubernetes"
+    },
+    {
+      "id": "c2",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "bash loops and if"
+    },
+    {
+      "id": "c3",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c4",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "Python"
+    },
+    {
+      "id": "c5",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH keys and config"
+    },
+    {
+      "id": "c6",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "SELinux"
+    },
+    {
+      "id": "c7",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "bash loops and if"
+    },
+    {
+      "id": "c8",
+      "lab": 12,
+      "fit": "loose",
+      "topic": "virtualization (VM networking)"
+    },
+    {
+      "id": "c9",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c10",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "auditing"
+    },
+    {
+      "id": "c11",
+      "lab": 13,
+      "fit": "loose",
+      "topic": "AI practices"
+    },
+    {
+      "id": "c12",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "bash loops and if"
+    },
+    {
+      "id": "c13",
+      "lab": 9,
+      "fit": "loose",
+      "topic": "monitoring"
+    },
+    {
+      "id": "c14",
+      "lab": 14,
+      "fit": "loose",
+      "topic": "configuration management (Chef)"
+    },
+    {
+      "id": "c15",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "c16",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "git"
+    },
+    {
+      "id": "c17",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "SELinux"
+    },
+    {
+      "id": "c18",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "patching and package age"
+    },
+    {
+      "id": "c19",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "Python"
+    },
+    {
+      "id": "c20",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "c21",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "certificates and trust"
+    },
+    {
+      "id": "c22",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "SELinux"
+    },
+    {
+      "id": "c23",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c24",
+      "lab": 14,
+      "fit": "loose",
+      "topic": "AI practices"
+    },
+    {
+      "id": "c25",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "link speed and interfaces"
+    },
+    {
+      "id": "c26",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "directory services (SSSD / Kerberos / LDAP)"
+    },
+    {
+      "id": "c27",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "c28",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "git"
+    },
+    {
+      "id": "c29",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "Python"
+    },
+    {
+      "id": "c30",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "c31",
+      "lab": 14,
+      "fit": "loose",
+      "topic": "automation (webhooks)"
+    },
+    {
+      "id": "c32",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "journalctl"
+    },
+    {
+      "id": "c33",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c34",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "c35",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "packet capture and sockets"
+    },
+    {
+      "id": "c36",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "compliance (CIS / OpenSCAP)"
+    },
+    {
+      "id": "c37",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "Python"
+    },
+    {
+      "id": "c38",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "c39",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH keys and config"
+    },
+    {
+      "id": "c41",
+      "lab": 13,
+      "fit": "loose",
+      "topic": "AI practices"
+    },
+    {
+      "id": "c42",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c43",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c44",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "sshd hardening"
+    },
+    {
+      "id": "c45",
+      "lab": 9,
+      "fit": "loose",
+      "topic": "logs (central aggregation)"
+    },
+    {
+      "id": "c46",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c47",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "hardening and passwords"
+    },
+    {
+      "id": "c48",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c49",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "c50",
+      "lab": 13,
+      "fit": "loose",
+      "topic": "AI practices"
+    },
+    {
+      "id": "c51",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "c52",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "hardening and passwords"
+    },
+    {
+      "id": "c53",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c54",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "SELinux"
+    },
+    {
+      "id": "c55",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH keys and config"
+    },
+    {
+      "id": "c56",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "git"
+    },
+    {
+      "id": "c57",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c58",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "packet capture and sockets"
+    },
+    {
+      "id": "c59",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "shell variables and export"
+    },
+    {
+      "id": "c60",
+      "lab": 10,
+      "fit": "loose",
+      "topic": "network monitoring (SNMP)"
+    },
+    {
+      "id": "c61",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "c62",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "certificates and trust"
+    },
+    {
+      "id": "c63",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "Python"
+    },
+    {
+      "id": "c64",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "c65",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "git"
+    },
+    {
+      "id": "c66",
+      "lab": 9,
+      "fit": "loose",
+      "topic": "logs (central aggregation)"
+    },
+    {
+      "id": "c67",
+      "lab": 12,
+      "fit": "strong",
+      "topic": "initramfs / boot image"
+    },
+    {
+      "id": "c68",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "c69",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "c70",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "Ansible"
+    },
+    {
+      "id": "c71",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "Python"
+    },
+    {
+      "id": "c72",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "c73",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "c74",
+      "lab": 13,
+      "fit": "loose",
+      "topic": "data formats (JSON)"
+    },
+    {
+      "id": "c75",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "disabling services"
+    },
+    {
+      "id": "c76",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "packet capture and sockets"
+    },
+    {
+      "id": "c77",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c78",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "firewall (ufw/firewalld/iptables)"
+    },
+    {
+      "id": "c79",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH keys and config"
+    },
+    {
+      "id": "c80",
+      "lab": 5,
+      "fit": "strong",
+      "topic": "secure delete (shred)"
+    },
+    {
+      "id": "c81",
+      "lab": 7,
+      "fit": "loose",
+      "topic": "disk encryption (LUKS)"
+    },
+    {
+      "id": "c82",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "packet capture and sockets"
+    },
+    {
+      "id": "c83",
+      "lab": 12,
+      "fit": "strong",
+      "topic": "boot recovery (GRUB / kernel)"
+    },
+    {
+      "id": "c84",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "git"
+    },
+    {
+      "id": "c85",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "compliance (CIS / OpenSCAP)"
+    },
+    {
+      "id": "c86",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "directory services (SSSD / Kerberos / LDAP)"
+    },
+    {
+      "id": "c87",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "certificates and trust"
+    },
+    {
+      "id": "c88",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "link speed and interfaces"
+    },
+    {
+      "id": "c89",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "rsync"
+    },
+    {
+      "id": "c90",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c91",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "c92",
+      "lab": 13,
+      "fit": "loose",
+      "topic": "AI practices"
+    },
+    {
+      "id": "c93",
+      "lab": 12,
+      "fit": "loose",
+      "topic": "virtualization (VM migration)"
+    },
+    {
+      "id": "c94",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "packet capture and sockets"
+    },
+    {
+      "id": "c95",
+      "lab": 12,
+      "fit": "loose",
+      "topic": "virtualization (disk images)"
+    },
+    {
+      "id": "c96",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH keys and config"
+    },
+    {
+      "id": "c97",
+      "lab": 5,
+      "fit": "strong",
+      "topic": "secure delete (shred)"
+    },
+    {
+      "id": "c98",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "bash loops and if"
+    },
+    {
+      "id": "c99",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "journald"
+    },
+    {
+      "id": "c100",
+      "lab": 11,
+      "fit": "strong",
+      "topic": "PAM"
+    },
+    {
+      "id": "d1",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "running kernel version"
+    },
+    {
+      "id": "d2",
+      "lab": 7,
+      "fit": "loose",
+      "topic": "network file systems (NFS)"
+    },
+    {
+      "id": "d3",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "d4",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "group membership and login sessions"
+    },
+    {
+      "id": "d5",
+      "lab": 11,
+      "fit": "loose",
+      "topic": "authorization (polkit)"
+    },
+    {
+      "id": "d6",
+      "lab": 13,
+      "fit": "strong",
+      "topic": "shebang"
+    },
+    {
+      "id": "d7",
+      "lab": 14,
+      "fit": "strong",
+      "topic": "docker and Dockerfiles"
+    },
+    {
+      "id": "d8",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "CPU load and performance"
+    },
+    {
+      "id": "d9",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "d10",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "getent and account lookup"
+    },
+    {
+      "id": "d11",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "network configuration (nmcli/netplan/ip)"
+    },
+    {
+      "id": "d12",
+      "lab": 6,
+      "fit": "strong",
+      "topic": "apt-mark hold"
+    },
+    {
+      "id": "d13",
+      "lab": 5,
+      "fit": "loose",
+      "topic": "archives (7-zip)"
+    },
+    {
+      "id": "d14",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "signals and kill"
+    },
+    {
+      "id": "d15",
+      "lab": 8,
+      "fit": "strong",
+      "topic": "job control"
+    },
+    {
+      "id": "d16",
+      "lab": 9,
+      "fit": "strong",
+      "topic": "unit ordering and reload"
+    },
+    {
+      "id": "d17",
+      "lab": 8,
+      "fit": "loose",
+      "topic": "logged-in sessions (w)"
+    },
+    {
+      "id": "d18",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "DNS and name resolution"
+    },
+    {
+      "id": "d19",
+      "lab": 2,
+      "fit": "strong",
+      "topic": "useradd with UID and GID"
+    },
+    {
+      "id": "d20",
+      "lab": 3,
+      "fit": "strong",
+      "topic": "chown"
+    },
+    {
+      "id": "d21",
+      "lab": 10,
+      "fit": "strong",
+      "topic": "SSH keys and config"
+    },
+    {
+      "id": "d22",
+      "lab": 4,
+      "fit": "loose",
+      "topic": "comparing files (diff)"
+    },
+    {
+      "id": "d23",
+      "lab": 14,
+      "fit": "loose",
+      "topic": "kubernetes"
+    }
+  ]
+}
