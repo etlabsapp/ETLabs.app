@@ -19,15 +19,15 @@ export const homeOf = (user: string) => "/home/" + user;
 const H = (user: string, n: string) => homeOf(user) + "/" + n;
 const KREL = "5.14.0-427.13.1.el9_4.x86_64";
 
-type FNode = { type: "dir" | "file" | "link"; content: string; mode: number; owner: string; group: string; attrs: string; mtime: string; size?: number; acl?: string[] };
-type Proc = { pid: number; ppid: number; user: string; name: string; cmd: string; cpu: number; mem: number; tty: string; stat: string; start: string; time: string; ni: number };
-type UserRec = { uid: number; gid: string; groups: string[]; home: string; shell: string; gecos: string; maxDays: number; minDays: number; locked: boolean };
-type Svc = { desc: string; active: boolean; enabled: boolean; masked: boolean; pid: number; bin: string; since: string };
-type KV = Record<string, string>;
-type SState = { fs: Record<string, FNode>; procs: Proc[]; users: Record<string, UserRec>; groups: Record<string, number>; services: Record<string, Svc>; nextPid: number; kv: KV };
-type World = { servers: Record<string, SState>; host: string | null; user: string; cwd: string; prevDir: string; sudoAsked: boolean; umask: number; env: KV; venv: string };
-type Meta = Record<string, string>;
-type Line = { text: string; kind: "sys" | "cmd" | "out" | "ok" | "err" };
+export type FNode = { type: "dir" | "file" | "link"; content: string; mode: number; owner: string; group: string; attrs: string; mtime: string; size?: number; acl?: string[] };
+export type Proc = { pid: number; ppid: number; user: string; name: string; cmd: string; cpu: number; mem: number; tty: string; stat: string; start: string; time: string; ni: number };
+export type UserRec = { uid: number; gid: string; groups: string[]; home: string; shell: string; gecos: string; maxDays: number; minDays: number; locked: boolean };
+export type Svc = { desc: string; active: boolean; enabled: boolean; masked: boolean; pid: number; bin: string; since: string };
+export type KV = Record<string, string>;
+export type SState = { fs: Record<string, FNode>; procs: Proc[]; users: Record<string, UserRec>; groups: Record<string, number>; services: Record<string, Svc>; nextPid: number; kv: KV };
+export type World = { servers: Record<string, SState>; host: string | null; user: string; cwd: string; prevDir: string; sudoAsked: boolean; umask: number; env: KV; venv: string };
+export type Meta = Record<string, string>;
+export type Line = { text: string; kind: "sys" | "cmd" | "out" | "ok" | "err" };
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const p2 = (n: number) => String(n).padStart(2, "0");
@@ -197,6 +197,18 @@ const expandVars = (s: string, env: KV): string => s.replace(/\$\{?(\w+)\}?/g, (
 
 function can(st: SState, n: FNode, user: string, bits: number): boolean {
   if (user === "root") return (bits & 1) === 0 || n.type !== "file" || (n.mode & 0o111) !== 0;
+  const named = (n.acl ?? []).find((e) => e.startsWith("user:" + user + ":"));
+  if (named) {
+    const perms = named.slice(named.lastIndexOf(":") + 1);
+    const a = (perms.includes("r") ? 4 : 0) | (perms.includes("w") ? 2 : 0) | (perms.includes("x") ? 1 : 0);
+    return (a & bits) === bits;
+  }
+  const gEnt = (n.acl ?? []).find((e) => e.startsWith("group:") && memberOf(st, user).includes(e.split(":")[1]));
+  if (gEnt) {
+    const perms = gEnt.slice(gEnt.lastIndexOf(":") + 1);
+    const a = (perms.includes("r") ? 4 : 0) | (perms.includes("w") ? 2 : 0) | (perms.includes("x") ? 1 : 0);
+    return (a & bits) === bits;
+  }
   const m = n.owner === user ? (n.mode >> 6) & 7 : memberOf(st, user).includes(n.group) ? (n.mode >> 3) & 7 : n.mode & 7;
   return (m & bits) === bits;
 }
@@ -271,6 +283,12 @@ function writeFile(st: SState, w: World, path: string, data: string, append: boo
   if (!reach(st, path, user) || !can(st, par, user, 3)) return "Permission denied";
   st.fs[path] = { type: "file", content: data, mode: 0o666 & ~w.umask, owner: user, group: par.mode & 0o2000 ? par.group : grpOf(st, user), attrs: "", mtime: now };
   return null;
+}
+export function saveLabFile(w: World, path: string, content: string): string | null {
+  if (!w.host) return "Not logged in";
+  const st = w.servers[w.host];
+  const data = content.endsWith("\n") || content === "" ? content : content + "\n";
+  return writeFile(st, w, path, data, false, w.user, stamp());
 }
 const toLines = (s: string): Line[] => s.split("\n").map((t) => (t.startsWith("E:") ? { text: t.slice(2), kind: "err" as const } : t.startsWith("S:") ? { text: t.slice(2), kind: "sys" as const } : { text: t, kind: "out" as const }));
 
@@ -740,7 +758,17 @@ const CANNED: Can[] = [
   { v: "ping", re: /^(.*?)(\S+)$/, k: "ping", run: pingRun },
   /* Section 5 */
   { v: "su", re: /^(?:(-|-l) )?(\w+)(?: -c (.+))?$/, run: suRun },
-  { v: "visudo", re: /^$/, root: "E:visudo: /etc/sudoers: Permission denied", run: () => "S:(sim) visudo would open /etc/sudoers in an editor and check the syntax before saving. Editors aren't simulated." },
+  { v: "visudo", re: /^$/, root: "E:visudo: /etc/sudoers: Permission denied", run: () => "S:(sim) visudo would open /etc/sudoers in an editor and check the syntax before saving. Editors aren't simulated. Drop-in files live in /etc/sudoers.d." },
+  { v: "gpasswd", re: /^-a (\S+) (\S+)$/, root: "E:gpasswd: Permission denied.", k: "gpasswd", run: (x, m) => {
+    if (!x.st.users[m[1]]) return `E:gpasswd: user '${m[1]}' does not exist`;
+    if (!(m[2] in x.st.groups)) return `E:gpasswd: group '${m[2]}' does not exist in /etc/group`;
+    const u = x.st.users[m[1]];
+    if (u.gid !== m[2] && !u.groups.includes(m[2])) u.groups.push(m[2]);
+    return `Adding user ${m[1]} to group ${m[2]}`;
+  } },
+  { v: "locale", re: /^$/, run: (x) => `LANG=${x.kv.lang || "en_US.UTF-8"}\nLC_CTYPE="${x.kv.lang || "en_US.UTF-8"}"\nLC_ALL=` },
+  { v: "localectl", re: /^(status)?$/, k: "locale", run: (x) => `   System Locale: LANG=${x.kv.lang || "en_US.UTF-8"}\n       VC Keymap: us\n      X11 Layout: us` },
+  { v: "localectl", re: /^set-locale LANG=(\S+)$/, root: "E:Failed to set locale: Access denied", k: "locale", run: (x, m) => { x.kv.lang = m[1]; return ""; } },
   { v: "getfacl", re: /^(\S+)$/, k: "getfacl", run: getfaclRun },
   { v: "setfacl", re: /^-m (u|g|user|group):(\w*):([rwx-]{1,3}) (\S+)$/, k: "setfacl", run: setfaclRun },
   { v: "newgrp", re: /.*/, run: () => "S:(sim) newgrp starts a new shell with that group active. Here, log out and back in instead." },
@@ -779,9 +807,9 @@ const CANNED: Can[] = [
 ];
 const CANNED_VERBS = CANNED.flatMap((c) => c.v.split("|"));
 
-const KNOWN = ["ls", "cd", "pwd", "mkdir", "rmdir", "touch", "echo", "cat", "cp", "mv", "rm", "chmod", "chown", "chgrp", "chattr", "lsattr", "umask", "whoami", "hostname", "id", "groups", "ps", "pgrep", "pidof", "top", "kill", "pkill", "killall", "systemctl", "useradd", "usermod", "userdel", "groupadd", "getent", "chage", "passwd", "history", "help", "man", "bash", "sh", "find"];
+const KNOWN = ["ls", "cd", "pwd", "mkdir", "rmdir", "touch", "echo", "cat", "cp", "mv", "rm", "chmod", "chown", "chgrp", "chattr", "lsattr", "umask", "whoami", "hostname", "id", "groups", "ps", "pgrep", "pidof", "top", "kill", "pkill", "killall", "systemctl", "useradd", "usermod", "userdel", "groupadd", "getent", "chage", "passwd", "history", "help", "man", "bash", "sh", "find", "gzip", "bzip2", "xz", "gunzip", "bunzip2", "unxz", "nano", "vim", "vi"];
 const FILTERS = ["grep", "sort", "head", "tail", "wc", "tr", "tee", "uniq", "base64"];
-const UNSIM = ["vi", "vim", "nano", "less", "more", "scp", "curl", "date", "who", "last", "which", "make", "diff", "nslookup", "dig", "host", "traceroute", "nmap", "htop", "awk", "cut", "xargs"];
+const UNSIM = ["less", "more", "scp", "curl", "date", "who", "last", "which", "make", "diff", "nslookup", "dig", "host", "traceroute", "nmap", "htop", "awk", "cut", "xargs"];
 const HELP = "Simulated commands (type them after logging in):\n  basics    ssh exit whoami hostname pwd ls cd mkdir touch echo cat cp mv rm stat file ln\n  boot/pkgs uname dmesg journalctl lsmod modinfo dmidecode sensors hostnamectl timedatectl dnf yum apt-mark\n  storage   tar rsync dd shred du df lsblk lsscsi pvcreate vgextend vgchange mkswap swapon mount fuser lsof\n  procs     ps top kill pkill killall renice jobs fg systemctl systemd-analyze w loginctl\n  network   nc ss tcpdump firewall-cmd ufw iptables sysctl resolvectl ip ethtool ping\n  users     id groups useradd usermod groupadd getent su chage passwd chmod chown chattr lsattr umask getfacl setfacl\n  security  getenforce sestatus setenforce ssh-keygen ssh-copy-id update-ca-trust restorecon semanage\n  scripts   export source sed git python3 pip ./script.sh   pipes: | grep sort head tail wc tr tee   > >> < && ;\n  other     docker podman qemu-img free uptime nproc vmstat iostat sudo history clear";
 
 function killProc(st: SState, pr: Proc, meta: Meta, e: (t: string) => void): void {
@@ -815,10 +843,22 @@ function filt(v: string, args: string[], input: string[] | null, st: SState, w: 
   if (input === null) {
     if (!rest.length) { L.push({ text: `(sim) ${v} needs a file name or piped input here.`, kind: "sys" }); return L; }
     inp = [];
+    const rec = v === "grep" && (fl.includes("r") || fl.includes("R"));
     for (const a of rest) {
       const p = norm(w.cwd, a); const n = st.fs[follow(st, p)];
       if (!n) { e(`${v}: ${a}: No such file or directory`); continue; }
-      if (n.type === "dir") { e(`${v}: ${a}: Is a directory`); continue; }
+      if (n.type === "dir") {
+        if (!rec) { e(`${v}: ${a}: Is a directory`); continue; }
+        const keys = Object.keys(st.fs).filter((k) => k === p || k.startsWith(p + "/")).sort();
+        for (const k of keys) {
+          const fn = st.fs[k];
+          if (!fn || fn.type !== "file") continue;
+          if (!reach(st, k, user) || !can(st, fn, user, 4)) continue;
+          const body = readContent(st, k);
+          for (const line of (body ? body.replace(/\n$/, "").split("\n") : [])) inp.push(k + ":" + line);
+        }
+        continue;
+      }
       if (!reach(st, p, user) || !can(st, n, user, 4)) { e(`${v}: ${a}: Permission denied`); continue; }
       const c = readContent(st, p); inp.push(...(c ? c.replace(/\n$/, "").split("\n") : []));
     }
@@ -928,15 +968,47 @@ function runCmd(w: World, st: SState, argv: string[], user: string, meta: Meta, 
     for (const raw of n.content.split("\n")) {
       const line = raw.trim();
       if (!line || line.startsWith("#")) continue;
-      const t = tokenize(line, w.env);
-      if (typeof t !== "string" && t.length && t[0].v === "echo") o(t.slice(1).map((q) => q.v).join(" "));
+      const tok = tokenize(line, w.env);
+      if (typeof tok === "string") { s(tok); continue; }
+      if (!tok.length) continue;
+      if (tok.some((q) => q.op)) {
+        if (tok[0].v === "echo") o(tok.filter((q) => !q.op).slice(1).map((q) => q.v).join(" "));
+        continue;
+      }
+      L.push(...runCmd(w, st, tok.map((q) => q.v), user, meta, hist));
     }
   };
 
   if (v.includes("/")) { runScript(v, true); return L; }
   if (v === "bash" || v === "sh") { if (!args.length) { s("(sim) Starting a new shell isn't simulated. Give it a script: bash script.sh"); return L; } runScript(args[0], false); return L; }
   if (v === "help") { HELP.split("\n").forEach(o); return L; }
-  if (v === "man") { s("(sim) Manual pages aren't included. Open the hint on the task card for what a command does."); return L; }
+  if (v === "man") {
+    const topic = ops[0];
+    if (!topic) { e("What manual page do you want?"); return L; }
+    const page = st.fs[`/usr/share/man/man1/${topic}.1`] || st.fs[`/usr/share/man/man8/${topic}.8`];
+    if (page) {
+      const body = page.content || "";
+      if (body) body.replace(/\n$/, "").split("\n").forEach((line) => o(line));
+      else s("(sim) That manual page is empty in this practice.");
+      return L;
+    }
+    s(`(sim) No manual page for ${topic} is included here. Try man ls, or open the hint on the task.`);
+    return L;
+  }
+  if (v === "nano" || v === "vim" || v === "vi") {
+    const arg = ops[0];
+    if (!arg) { s(`(sim) ${v} needs a file name. You can also write files with echo and > or >>.`); return L; }
+    const p = P(arg);
+    const n = st.fs[p];
+    if (n && n.type === "dir") { e(`${v}: ${arg} is a directory`); return L; }
+    if (!n) {
+      const err = writeFile(st, w, p, "", false, user, now);
+      if (err) { e(`${v}: ${arg}: ${err}`); return L; }
+    } else if (!reach(st, p, user) || !can(st, n, user, 4)) { e(`${v}: ${arg}: Permission denied`); return L; }
+    meta.edit = p;
+    s(`(sim) ${v} would open a full editor. Here a text panel opens so you can type and save. echo 'line' > ${arg} also works.`);
+    return L;
+  }
   if (v === "history") { [...hist].reverse().forEach((h, i) => o(`${String(i + 1).padStart(5)}  ${h}`)); return L; }
   if (v === "whoami") { o(user); return L; }
   if (v === "hostname") { o(st.kv.hn ?? w.host ?? ""); return L; }
@@ -1161,6 +1233,35 @@ function runCmd(w: World, st: SState, argv: string[], user: string, meta: Meta, 
     if (!args.length) { o(w.umask.toString(8).padStart(4, "0")); meta.umask = "1"; }
     else if (/^[0-7]{1,4}$/.test(args[0])) w.umask = parseInt(args[0], 8) & 0o777;
     else e(`bash: umask: ${args[0]}: invalid octal number`);
+    return L;
+  }
+
+  if (v === "gzip" || v === "bzip2" || v === "xz" || v === "gunzip" || v === "bunzip2" || v === "unxz") {
+    const ext = (v === "gzip" || v === "gunzip") ? ".gz" : (v === "bzip2" || v === "bunzip2") ? ".bz2" : ".xz";
+    const dec = v === "gunzip" || v === "bunzip2" || v === "unxz" || args.includes("-d") || args.includes("--decompress");
+    const keep = args.includes("-k") || args.includes("--keep");
+    const files = ops;
+    if (!files.length) { e(`${v}: compressed data not written to a terminal.`); return L; }
+    for (const a of files) {
+      const p = P(a);
+      const n = st.fs[p];
+      if (!n || n.type !== "file") { e(`${v}: ${a}: No such file or directory`); continue; }
+      if (!reach(st, p, user) || !can(st, n, user, 4)) { e(`${v}: ${a}: Permission denied`); continue; }
+      if (dec) {
+        if (!p.endsWith(ext) && v !== "gzip" && v !== "bzip2" && v !== "xz") { e(`${v}: ${a}: unknown suffix -- ignored`); continue; }
+        const outp = p.endsWith(ext) ? p.slice(0, -ext.length) : p + ".out";
+        const raw = n.content.startsWith("SIMZIP\n") ? n.content.slice(7) : n.content;
+        const err = writeFile(st, w, outp, raw, false, user, now);
+        if (err) { e(`${v}: ${a}: ${err}`); continue; }
+        if (!keep) delete st.fs[p];
+      } else {
+        const outp = p.endsWith(ext) ? p : p + ext;
+        const err = writeFile(st, w, outp, "SIMZIP\n" + (n.content || ""), false, user, now);
+        if (err) { e(`${v}: ${a}: ${err}`); continue; }
+        if (!keep) delete st.fs[p];
+      }
+    }
+    meta.k = meta.k ? meta.k + " " + v : v;
     return L;
   }
 
@@ -1596,7 +1697,7 @@ function execOne(w: World, toks: Tok[], hist: string[], meta: Meta): Line[] {
     else s("(sim) Logged in with your SSH key, so no password was needed.");
     w.host = sv.name; w.user = user; w.cwd = homeOf(user); w.prevDir = homeOf(user); w.sudoAsked = false; w.venv = ""; w.env = ENV0(user);
     for (const line of readContent(st, H(user, ".bashrc")).split("\n")) { const mm = line.match(/^export (\w+)=(.*)$/); if (mm) w.env[mm[1]] = expandVars(mm[2].replace(/^['"]|['"]$/g, ""), w.env); }
-    o("Last login: Wed Nov 18 09:55:02 2026 from 10.0.0.12");
+    o("Last login: Wed Nov 18 09:55:02 2026 from 203.0.113.70");
     lines.push({ text: `Welcome to ${sv.name}.`, kind: "ok" });
     return lines;
   }
@@ -1662,6 +1763,14 @@ function execOne(w: World, toks: Tok[], hist: string[], meta: Meta): Line[] {
       if (argv[0] === "-i" || argv[0] === "-s" || (argv[0] === "su" && argv.length === 1)) { s("(sim) A root shell isn't simulated. Put sudo in front of each command instead."); return lines; }
       if (!w.sudoAsked) { s(`[sudo] password for ${w.user}: (sim: accepted)`); w.sudoAsked = true; }
       if (!st.users[w.user]?.groups.includes("wheel")) { e(`${w.user} is not in the sudoers file.  This incident will be reported.`); return lines; }
+      if (argv[0] === "-l" || argv[0] === "--list") {
+        o(`User ${w.user} may run the following commands on ${host}:`);
+        o("    (ALL) ALL");
+        s("(sim) This list is illustrative. On a real server it comes from /etc/sudoers and /etc/sudoers.d.");
+        meta.verb = "sudo";
+        meta.cmds = "sudo " + argv[0];
+        return lines;
+      }
       user = "root";
     }
     segStr.push(argv.join(" "));

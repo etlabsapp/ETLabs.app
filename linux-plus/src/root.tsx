@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Lab } from "./lab";
 import PracticeTests from "./practice";
 import GridGame from "./grid";
+import CourseLabs from "./courselabs";
 
-type View = "practice" | "lab" | "grid";
+type View = "practice" | "lab" | "labs" | "grid";
 const viewFromHash = (): View => {
   if (typeof location === "undefined") return "practice";
   if (location.hash === "#lab") return "lab";
   if (location.hash === "#grid") return "grid";
+  if (location.hash === "#labs" || location.hash.startsWith("#labs/")) return "labs";
   return "practice";
 };
 const P = { page: "#070b16", ink: "#e5e9f5", soft: "#9aa6c4", faint: "#6b7796", cyan: "#22d3ee", violet: "#a78bfa", edge: "#1f2a44" };
@@ -21,14 +23,14 @@ export default function Root() {
   }, []);
   const go = (v: View) => {
     setView(v);
-    try { history.replaceState(null, "", v === "lab" ? "#lab" : v === "grid" ? "#grid" : "#practice"); } catch (_e) { /* ignore */ }
+    try { history.replaceState(null, "", v === "lab" ? "#lab" : v === "grid" ? "#grid" : v === "labs" ? "#labs" : "#practice"); } catch (_e) { /* ignore */ }
     window.scrollTo({ top: 0 });
   };
   const tab = (v: View, label: string, sub: string) => {
     const on = view === v;
     return (
       <button role="tab" aria-selected={on} onClick={() => go(v)} className="rt-tab"
-        style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", cursor: "pointer", padding: "6px 10px", background: on ? `linear-gradient(90deg, ${P.cyan}, ${P.violet})` : "transparent", color: on ? "#04121a" : P.soft, fontWeight: 800, fontSize: 16, lineHeight: 1.15 }}>
+        style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", cursor: "pointer", padding: "6px 6px", background: on ? `linear-gradient(90deg, ${P.cyan}, ${P.violet})` : "transparent", color: on ? "#04121a" : P.soft, fontWeight: 800, fontSize: 14, lineHeight: 1.15 }}>
         {label}<span className="rt-sub" style={{ display: "block", fontSize: 12, fontWeight: 600, opacity: 0.8 }}>{sub}</span>
       </button>
     );
@@ -52,12 +54,13 @@ export default function Root() {
           </nav>
           <h1 className="rt-h1" style={{ fontWeight: 900, letterSpacing: "-0.02em", margin: 0, lineHeight: 1.1, background: `linear-gradient(90deg, ${P.ink}, ${P.cyan} 60%, ${P.violet})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>Linux+ Study</h1>
         </header>
-        <div role="tablist" aria-label="Study mode" style={{ display: "flex", gap: 6, padding: 5, borderRadius: 16, background: "rgba(13,17,30,0.92)", border: `1px solid ${P.edge}`, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", marginBottom: 16 }}>
-          {tab("practice", "Practice Exam", "250 questions")}
-          {tab("lab", "Terminal Lab", "10 missions")}
+        <div role="tablist" aria-label="Study mode" style={{ display: "flex", gap: 4, padding: 5, borderRadius: 16, background: "rgba(13,17,30,0.92)", border: `1px solid ${P.edge}`, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", marginBottom: 16 }}>
+          {tab("practice", "Practice", "250 questions")}
+          {tab("lab", "Terminal", "10 missions")}
+          {tab("labs", "Labs", "14 course labs")}
           {tab("grid", "The Grid", "16 districts")}
         </div>
-        <main>{view === "practice" ? <div className="rt-narrow"><PracticeTests /></div> : view === "grid" ? <GridGame /> : <Lab />}</main>
+        <main>{view === "practice" ? <div className="rt-narrow"><PracticeTests /></div> : view === "grid" ? <GridGame /> : view === "labs" ? <div className="rt-narrow"><CourseLabs /></div> : <Lab />}</main>
         <footer style={{ marginTop: 28, paddingTop: 16, borderTop: `1px solid ${P.edge}`, fontSize: 12, lineHeight: 1.6, color: P.faint, textAlign: "center" }}>
           Not affiliated with or endorsed by CompTIA. CompTIA and Linux+ are trademarks of CompTIA, Inc. Practice questions are original study material, and terminal output in the lab is illustrative.
         </footer>
