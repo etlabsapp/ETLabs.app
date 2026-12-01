@@ -1,9 +1,15 @@
 import { useEffect, useState } from "react";
 import { Lab } from "./lab";
 import PracticeTests from "./practice";
+import GridGame from "./grid";
 
-type View = "practice" | "lab";
-const viewFromHash = (): View => (typeof location !== "undefined" && location.hash === "#lab" ? "lab" : "practice");
+type View = "practice" | "lab" | "grid";
+const viewFromHash = (): View => {
+  if (typeof location === "undefined") return "practice";
+  if (location.hash === "#lab") return "lab";
+  if (location.hash === "#grid") return "grid";
+  return "practice";
+};
 const P = { page: "#070b16", ink: "#e5e9f5", soft: "#9aa6c4", faint: "#6b7796", cyan: "#22d3ee", violet: "#a78bfa", edge: "#1f2a44" };
 
 export default function Root() {
@@ -15,7 +21,7 @@ export default function Root() {
   }, []);
   const go = (v: View) => {
     setView(v);
-    try { history.replaceState(null, "", v === "lab" ? "#lab" : "#practice"); } catch (_e) { /* ignore */ }
+    try { history.replaceState(null, "", v === "lab" ? "#lab" : v === "grid" ? "#grid" : "#practice"); } catch (_e) { /* ignore */ }
     window.scrollTo({ top: 0 });
   };
   const tab = (v: View, label: string, sub: string) => {
@@ -49,8 +55,9 @@ export default function Root() {
         <div role="tablist" aria-label="Study mode" style={{ display: "flex", gap: 6, padding: 5, borderRadius: 16, background: "rgba(13,17,30,0.92)", border: `1px solid ${P.edge}`, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", marginBottom: 16 }}>
           {tab("practice", "Practice Exam", "250 questions")}
           {tab("lab", "Terminal Lab", "10 missions")}
+          {tab("grid", "The Grid", "8 districts")}
         </div>
-        <main>{view === "practice" ? <div className="rt-narrow"><PracticeTests /></div> : <Lab />}</main>
+        <main>{view === "practice" ? <div className="rt-narrow"><PracticeTests /></div> : view === "grid" ? <GridGame /> : <Lab />}</main>
         <footer style={{ marginTop: 28, paddingTop: 16, borderTop: `1px solid ${P.edge}`, fontSize: 12, lineHeight: 1.6, color: P.faint, textAlign: "center" }}>
           Not affiliated with or endorsed by CompTIA. CompTIA and Linux+ are trademarks of CompTIA, Inc. Practice questions are original study material, and terminal output in the lab is illustrative.
         </footer>

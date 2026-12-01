@@ -735,9 +735,9 @@ const CANNED: Can[] = [
 ];
 const CANNED_VERBS = CANNED.flatMap((c) => c.v.split("|"));
 
-const KNOWN = ["ls", "cd", "pwd", "mkdir", "rmdir", "touch", "echo", "cat", "cp", "mv", "rm", "chmod", "chown", "chgrp", "chattr", "lsattr", "umask", "whoami", "hostname", "id", "groups", "ps", "pgrep", "pidof", "top", "kill", "pkill", "killall", "systemctl", "useradd", "usermod", "userdel", "groupadd", "getent", "chage", "passwd", "history", "help", "man", "bash", "sh"];
-const FILTERS = ["grep", "sort", "head", "tail", "wc", "tr", "tee"];
-const UNSIM = ["vi", "vim", "nano", "less", "more", "find", "scp", "curl", "date", "who", "last", "which", "make", "diff", "nslookup", "dig", "host", "traceroute", "nmap", "htop", "awk", "cut", "xargs", "uniq"];
+const KNOWN = ["ls", "cd", "pwd", "mkdir", "rmdir", "touch", "echo", "cat", "cp", "mv", "rm", "chmod", "chown", "chgrp", "chattr", "lsattr", "umask", "whoami", "hostname", "id", "groups", "ps", "pgrep", "pidof", "top", "kill", "pkill", "killall", "systemctl", "useradd", "usermod", "userdel", "groupadd", "getent", "chage", "passwd", "history", "help", "man", "bash", "sh", "find"];
+const FILTERS = ["grep", "sort", "head", "tail", "wc", "tr", "tee", "uniq"];
+const UNSIM = ["vi", "vim", "nano", "less", "more", "scp", "curl", "date", "who", "last", "which", "make", "diff", "nslookup", "dig", "host", "traceroute", "nmap", "htop", "awk", "cut", "xargs"];
 const HELP = "Simulated commands (type them after logging in):\n  basics    ssh exit whoami hostname pwd ls cd mkdir touch echo cat cp mv rm stat file ln\n  boot/pkgs uname dmesg journalctl lsmod modinfo dmidecode sensors hostnamectl timedatectl dnf yum apt-mark\n  storage   tar rsync dd shred du df lsblk lsscsi pvcreate vgextend vgchange mkswap swapon mount fuser lsof\n  procs     ps top kill pkill killall renice jobs fg systemctl systemd-analyze w loginctl\n  network   nc ss tcpdump firewall-cmd ufw iptables sysctl resolvectl ip ethtool ping\n  users     id groups useradd usermod groupadd getent su chage passwd chmod chown chattr lsattr umask getfacl setfacl\n  security  getenforce sestatus setenforce ssh-keygen ssh-copy-id update-ca-trust restorecon semanage\n  scripts   export source sed git python3 pip ./script.sh   pipes: | grep sort head tail wc tr tee   > >> < && ;\n  other     docker podman qemu-img free uptime nproc vmstat iostat sudo history clear";
 
 function killProc(st: SState, pr: Proc, meta: Meta, e: (t: string) => void): void {
@@ -801,11 +801,38 @@ function filt(v: string, args: string[], input: string[] | null, st: SState, w: 
     const ex = (s: string) => s.replace(/(\w)-(\w)/g, (_m: string, a: string, b: string) => { let r = ""; for (let c = a.charCodeAt(0); c <= b.charCodeAt(0); c++) r += String.fromCharCode(c); return r; });
     const s1 = ex(set1), s2 = ex(set2);
     inp.forEach((x) => o(x.split("").map((ch) => { const i = s1.indexOf(ch); return i < 0 || !s2 ? ch : s2.charAt(Math.min(i, s2.length - 1)); }).join("")));
+  } else if (v === "uniq") {
+    const groups: { line: string; n: number }[] = [];
+    for (const line of inp) {
+      if (groups.length && groups[groups.length - 1].line === line) groups[groups.length - 1].n++;
+      else groups.push({ line, n: 1 });
+    }
+    for (const g of groups) {
+      if (fl.includes("u") && g.n !== 1) continue;
+      if (fl.includes("d") && g.n < 2) continue;
+      o(fl.includes("c") ? `${String(g.n).padStart(7)} ${g.line}` : g.line);
+    }
   }
   return L;
 }
-const flagsOf = (args: string[]): string => args.filter((a) => /^-[A-Za-z]+$/.test(a)).map((a) => a.slice(1)).join("");
-const operands = (args: string[]): string[] => args.filter((a) => !/^-[A-Za-z]+$/.test(a));
+const flagsOf = (args: string[]): string => {
+  const out: string[] = [];
+  for (const a of args) {
+    if (a === "--") break;
+    if (/^-[A-Za-z]+$/.test(a)) out.push(a.slice(1));
+  }
+  return out.join("");
+};
+const operands = (args: string[]): string[] => {
+  const out: string[] = [];
+  let end = false;
+  for (const a of args) {
+    if (!end && a === "--") { end = true; continue; }
+    if (!end && /^-[A-Za-z]+$/.test(a)) continue;
+    out.push(a);
+  }
+  return out;
+};
 
 /* ================= Built-in command runner ================= */
 function runCmd(w: World, st: SState, argv: string[], user: string, meta: Meta, hist: string[]): Line[] {
@@ -1352,6 +1379,81 @@ function runCmd(w: World, st: SState, argv: string[], user: string, meta: Meta, 
     return L;
   }
 
+  if (v === "find") {
+    let start = ".";
+    let typ = "";
+    let sizeSpec = "";
+    let userSpec = "";
+    let nameSpec = "";
+    const pos: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === "-type") typ = args[++i] ?? "";
+      else if (a === "-size") sizeSpec = args[++i] ?? "";
+      else if (a === "-user") userSpec = args[++i] ?? "";
+      else if (a === "-name") nameSpec = args[++i] ?? "";
+      else if (a === "--") continue;
+      else if (a.startsWith("-") && !a.startsWith("./") && a !== "-") { e(`find: unknown predicate '${a}'`); return L; }
+      else pos.push(a);
+    }
+    if (pos.length) start = pos[0];
+    const rootP = P(start);
+    const n0 = st.fs[rootP];
+    if (!n0) { e(`find: '${start}': No such file or directory`); return L; }
+    if (!reach(st, rootP, user)) { e(`find: '${start}': Permission denied`); return L; }
+    const glob = (pat: string, name: string): boolean => {
+      let body = "";
+      for (const ch of pat) {
+        if (ch === "*") body += ".*";
+        else if (ch === "?") body += ".";
+        else if (".+^${}()|[]\\".includes(ch)) body += "\\" + ch;
+        else body += ch;
+      }
+      return new RegExp("^" + body + "$").test(name);
+    };
+    const parseSize = (spec: string): ((n: number) => boolean) | null => {
+      const m = spec.match(/^([+-]?)(\d+)([cckbMG])?$/);
+      if (!m) return null;
+      const cmp = m[1];
+      const unit = m[3] === "c" ? 1 : m[3] === "k" ? 1024 : m[3] === "M" ? 1048576 : m[3] === "G" ? 1073741824 : 512;
+      const n = parseInt(m[2], 10) * unit;
+      if (cmp === "+") return (sz) => sz > n;
+      if (cmp === "-") return (sz) => sz < n;
+      return (sz) => sz === n;
+    };
+    const sizeOk = sizeSpec ? parseSize(sizeSpec) : ((_sz: number) => true);
+    if (sizeSpec && !sizeOk) { e(`find: invalid -size argument '${sizeSpec}'`); return L; }
+    const matches = (path: string, n: FNode): boolean => {
+      if (typ === "f" && n.type !== "file") return false;
+      if (typ === "d" && n.type !== "dir") return false;
+      if (typ === "l" && n.type !== "link") return false;
+      if (userSpec && n.owner !== userSpec) return false;
+      if (nameSpec && !glob(nameSpec, baseOf(path))) return false;
+      if (sizeSpec && n.type === "dir") return false;
+      if (sizeSpec && !sizeOk(sizeOf(st, path))) return false;
+      return true;
+    };
+    const walk: string[] = [];
+    const stack = [rootP];
+    while (stack.length) {
+      const cur = stack.pop() as string;
+      const n = st.fs[cur];
+      if (!n) continue;
+      if (!reach(st, cur, user) && cur !== rootP) continue;
+      walk.push(cur);
+      if (n.type === "dir" && can(st, n, user, 1)) {
+        const kids = children(st, cur);
+        for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+      }
+    }
+    meta.find = "1";
+    for (const path of walk) {
+      const n = st.fs[path];
+      if (n && matches(path, n)) o(path);
+    }
+    return L;
+  }
+
   e(`bash: ${v}: command not found`);
   return L;
 }
@@ -1398,7 +1500,9 @@ function execOne(w: World, toks: Tok[], hist: string[], meta: Meta): Line[] {
     for (let i = 0; i < a.length; i++) { if (a[i] === "-l") user = a[++i] ?? ""; else if (a[i] === "-p") i++; else if (!a[i].startsWith("-")) host = a[i]; }
     if (host.includes("@")) { const at = host.indexOf("@"); user = host.slice(0, at); host = host.slice(at + 1); }
     if (!host) { e("usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-l login_name] [-p port] destination [command]"); return lines; }
-    const sv = SERVERS.find((x) => x.ip === host);
+    const listed = SERVERS.find((x) => x.ip === host);
+    const extra = Object.entries(w.servers).find(([, st]) => st.kv.ip === host);
+    const sv = listed ?? (extra ? { name: extra[0], ip: host, city: extra[0] } : undefined);
     if (!sv) { e(/^[\d.]+$/.test(host) ? `ssh: connect to host ${host} port 22: Connection timed out` : `ssh: Could not resolve hostname ${host.toLowerCase()}: Name or service not known`); return lines; }
     if (!isValidLabUser(user)) {
       e(user && !VALID_USER.test(user)
@@ -1486,7 +1590,7 @@ function execOne(w: World, toks: Tok[], hist: string[], meta: Meta): Line[] {
       meta.verb = verb;
       res = FILTERS.includes(verb) ? filt(verb, argv.slice(1), stdin, st, w, user, meta) : runOne(w, st, argv, user, meta, hist);
     } else {
-      if (!FILTERS.includes(verb)) { s("(sim) After a pipe, only grep, sort, head, tail, wc, tr and tee are simulated."); return lines; }
+      if (!FILTERS.includes(verb)) { s("(sim) After a pipe, only grep, sort, head, tail, wc, tr, tee and uniq are simulated."); return lines; }
       const input = res.filter((l) => l.kind === "out").map((l) => l.text);
       res = [...res.filter((l) => l.kind !== "out"), ...filt(verb, argv.slice(1), input, st, w, user, meta)];
     }
