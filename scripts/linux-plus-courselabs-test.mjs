@@ -6,17 +6,22 @@ import {
   CHI_HOST,
   CHI_IP,
   COURSE_LABS,
+  COURSE_MAP,
+  COURSE_QUESTION_TOTAL,
   COURSE_STORAGE_KEY,
   courseExecute,
-  ctxFrom,
+  coverageFor,
+  coverageLabel,
   fillSolve,
   labById,
   loadCourseStore,
   makeCourseWorld,
   passesCourseTask,
+  questionsForLab,
   replaySolved,
   saveCourseStore,
 } from "../linux-plus/src/coursedata.ts";
+import practice from "../linux-plus/practice-tests.json";
 
 const failures = [];
 function check(name, ok, detail) {
@@ -54,7 +59,7 @@ check("no travis in lab copy", !/travis/i.test(src));
 check("chicago ip", CHI_IP === "203.0.113.20" && src.includes(CHI_IP));
 check("no private class ips as hosts", !/(?:^|[^0-9])(?:10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(src));
 check("every ready task has hint and explain", COURSE_LABS.filter((l) => l.ready).every((l) => l.tasks.every((t) => t.hint.length > 10 && t.explain.length > 40 && t.solve.length >= 1)));
-check("storage key", COURSE_STORAGE_KEY === "etlabs-linux-plus-courselabs-v1");
+check("storage key", COURSE_STORAGE_KEY === "etlabs-linux-plus-courselabs-v2");
 check("labById", labById(3)?.title === "Permissions" && !labById(99));
 
 const mem = new Map();
@@ -62,9 +67,9 @@ const storage = {
   getItem: (k) => (mem.has(k) ? mem.get(k) : null),
   setItem: (k, v) => { mem.set(k, v); },
 };
-saveCourseStore(storage, { done: { "1": 3, "2": 0 } });
+saveCourseStore(storage, { done: { "1": 3, "2": 0 }, quiz: { "1": 2 } });
 const loaded = loadCourseStore(storage);
-check("progress saved", loaded.done["1"] === 3 && loaded.done["2"] === 0, JSON.stringify(loaded));
+check("progress saved", loaded.done["1"] === 3 && loaded.done["2"] === 0 && loaded.quiz["1"] === 2, JSON.stringify(loaded));
 
 function play(lab, user, extras) {
   const w = makeCourseWorld(user, lab);
@@ -169,6 +174,38 @@ check("grep on the log file accepted", eq.passed, eq.last);
 }
 
 check("fillSolve substitutes user", fillSolve("ssh USER@203.0.113.20", "sam") === "ssh sam@203.0.113.20");
+
+// ---- practice-question mapping ----
+check("map total is 250", COURSE_MAP.total === 250 && COURSE_QUESTION_TOTAL === 250 && COURSE_MAP.questions.length === 250);
+const practiceIds = practice.questions.map((q) => q.id);
+check("practice bank has 250 unique ids", practice.questions.length === 250 && new Set(practiceIds).size === 250);
+const mapIds = COURSE_MAP.questions.map((q) => q.id);
+check("map covers every practice id", practiceIds.every((id) => mapIds.includes(id)) && mapIds.every((id) => practiceIds.includes(id)));
+check("map ids are unique", new Set(mapIds).size === 250);
+check("every map row has lab 1-14 and strong|loose", COURSE_MAP.questions.every((q) => q.lab >= 1 && q.lab <= 14 && (q.fit === "strong" || q.fit === "loose") && q.topic.length > 2));
+const sumLabs = COURSE_MAP.labs.reduce((n, l) => n + l.count, 0);
+check("lab counts sum to 250", sumLabs === 250 && COURSE_MAP.labs.length === 14, String(sumLabs));
+check("lab counts match questions", COURSE_MAP.labs.every((l) => questionsForLab(l.id).length === l.count && l.strong + l.loose === l.count));
+check("coverage labels", coverageLabel(1).includes("of 250") && coverageFor(1).count === questionsForLab(1).length);
+
+for (const lab of COURSE_LABS.filter((l) => l.ready)) {
+  check(`lab ${lab.id} has 3-5 checks`, lab.checks.length >= 3 && lab.checks.length <= 5, String(lab.checks.length));
+  const mapped = new Set(questionsForLab(lab.id).map((q) => q.id));
+  check(`lab ${lab.id} check sources belong to the lab`, lab.checks.every((c) => mapped.has(c.sourceId)), lab.checks.map((c) => c.sourceId).join(","));
+  for (const c of lab.checks) {
+    const src = practice.questions.find((q) => q.id === c.sourceId);
+    const srcStem = (src?.stem || []).filter((b) => b.t === "p").map((b) => b.v).join(" ").replace(/\s+/g, " ").trim();
+    const chk = c.stem.replace(/\s+/g, " ").trim();
+    check(`lab ${lab.id} check ${c.sourceId} is reworded`, chk !== srcStem && chk.length > 20, chk.slice(0, 60));
+    const bankOpts = new Set((src?.options || []).map((o) => o.text.replace(/\s+/g, " ").trim()));
+    const copied = c.options.some((o) => bankOpts.has(o.text.replace(/\s+/g, " ").trim()));
+    check(`lab ${lab.id} check ${c.sourceId} options are reworded`, !copied);
+    check(`lab ${lab.id} check ${c.sourceId} has 4 options and a valid answer`, c.options.length === 4 && c.answer >= 0 && c.answer < 4 && c.options.every((o) => o.why.length > 15));
+  }
+}
+
+const emptyLabs = [6, 7, 8, 9, 10, 11, 12, 13, 14].every((id) => (labById(id)?.checks.length ?? 0) === 0);
+check("upcoming labs have no checks yet", emptyLabs);
 
 if (failures.length) {
   console.error("\nFAILED:");

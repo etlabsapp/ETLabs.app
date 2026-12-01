@@ -9,10 +9,32 @@ import {
   type SState,
   type World,
 } from "./lab";
+import courseMapJson from "./course-map.json";
 
-export const COURSE_STORAGE_KEY = "etlabs-linux-plus-courselabs-v1";
+export const COURSE_STORAGE_KEY = "etlabs-linux-plus-courselabs-v2";
 export const CHI_IP = "203.0.113.20";
 export const CHI_HOST = "Chicago";
+
+export type CourseMapFile = {
+  version: number;
+  total: number;
+  labs: { id: number; title: string; count: number; strong: number; loose: number }[];
+  questions: { id: string; lab: number; fit: "strong" | "loose"; topic: string }[];
+};
+export const COURSE_MAP = courseMapJson as CourseMapFile;
+export const COURSE_QUESTION_TOTAL = COURSE_MAP.total;
+
+export function coverageFor(labId: number): { count: number; strong: number; loose: number } {
+  const row = COURSE_MAP.labs.find((l) => l.id === labId);
+  return row ? { count: row.count, strong: row.strong, loose: row.loose } : { count: 0, strong: 0, loose: 0 };
+}
+export function coverageLabel(labId: number): string {
+  const n = coverageFor(labId).count;
+  return `covers ${n} of ${COURSE_QUESTION_TOTAL}`;
+}
+export function questionsForLab(labId: number): CourseMapFile["questions"] {
+  return COURSE_MAP.questions.filter((q) => q.lab === labId);
+}
 
 export type CourseCtx = {
   verb: string;
@@ -35,6 +57,13 @@ export type CourseTask = {
   solve: string[];
 };
 
+export type CourseCheck = {
+  sourceId: string;
+  stem: string;
+  options: { text: string; why: string }[];
+  answer: number;
+};
+
 export type CourseLab = {
   id: number;
   title: string;
@@ -44,6 +73,7 @@ export type CourseLab = {
   chips: string[];
   plant?: (w: World) => void;
   tasks: CourseTask[];
+  checks: CourseCheck[];
 };
 
 const MT = "Dec  1 10:00";
@@ -131,10 +161,19 @@ export function passesCourseTask(lab: CourseLab, step: number, before: World, af
   return task.check(ctxFrom(before, after, res));
 }
 
-export type CourseStore = { done: Record<string, number> };
+export type CourseStore = { done: Record<string, number>; quiz: Record<string, number> };
 
 export function emptyCourseStore(): CourseStore {
-  return { done: {} };
+  return { done: {}, quiz: {} };
+}
+
+function readCounts(raw: unknown): Record<string, number> {
+  const done: Record<string, number> = {};
+  if (!raw || typeof raw !== "object") return done;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (Number.isFinite(v) && (v as number) >= 0) done[k] = Math.floor(v as number);
+  }
+  return done;
 }
 
 export function loadCourseStore(storage: { getItem(k: string): string | null }): CourseStore {
@@ -143,11 +182,7 @@ export function loadCourseStore(storage: { getItem(k: string): string | null }):
     if (!raw) return emptyCourseStore();
     const p = JSON.parse(raw) as CourseStore;
     if (!p || typeof p !== "object" || typeof p.done !== "object" || !p.done) return emptyCourseStore();
-    const done: Record<string, number> = {};
-    for (const [k, v] of Object.entries(p.done)) {
-      if (Number.isFinite(v) && (v as number) >= 0) done[k] = Math.floor(v as number);
-    }
-    return { done };
+    return { done: readCounts(p.done), quiz: readCounts(p.quiz ?? {}) };
   } catch {
     return emptyCourseStore();
   }
@@ -165,7 +200,7 @@ const lab1: CourseLab = {
   section: "Lab 1 of 14",
   scenario: "A new lab host in Chicago (203.0.113.20) was just assigned to you. Sign in, look around, and confirm you can run privileged commands. Output here is simulated; nothing connects to a real server.",
   ready: true,
-  chips: ["ssh", "whoami", "pwd", "ls", "man", "mkdir", "cp", "sudo"],
+  chips: ["ssh", "whoami", "pwd", "ls", "man", "mkdir", "cp", "sudo", "export", "timedatectl"],
   tasks: [
     {
       short: "Sign in",
@@ -231,6 +266,80 @@ const lab1: CourseLab = {
       check: (c) => c.ok && cmd(c, /^sudo\s+(-l|--list)\b/),
       solve: ["sudo -l"],
     },
+    {
+      short: "PATH",
+      text: "Add the practice folder in your home directory to your PATH so programs there can be run by name, without losing the folders already on PATH.",
+      hint: "export PATH=$PATH:$HOME/practice keeps the current PATH and appends the new folder. A leading $ on PATH is required so the current value is expanded.",
+      explain: "PATH is the list of directories the shell searches for commands. export PATH=$PATH:/some/dir adds a folder at the end so existing commands still work. If a tool lives in a folder that is not on PATH, the shell prints 'command not found' even when the file is executable.",
+      check: (c) => (c.w.env.PATH ?? "").split(":").includes(homeOf(c.w.user) + "/practice"),
+      solve: ["export PATH=$PATH:$HOME/practice"],
+    },
+    {
+      short: "Append",
+      text: "Append the line checked to ~/practice/notes.txt without deleting what is already in the file.",
+      hint: ">> adds output to the end of a file. echo checked >> practice/notes.txt. A single > would replace the file.",
+      explain: "A single > truncates a file and then writes. >> appends. That is how you add a line to a log or notes file without losing what was already there.",
+      check: (c) => {
+        const body = F(c, homeOf(c.w.user) + "/practice/notes.txt")?.content ?? "";
+        return body.includes("checked") && body.includes("Linux+");
+      },
+      solve: ["echo checked >> practice/notes.txt"],
+    },
+    {
+      short: "Timezone",
+      text: "Set the system time zone to Europe/Berlin.",
+      hint: "sudo timedatectl set-timezone Europe/Berlin. Plain timedatectl (or timedatectl status) shows the current zone and NTP status.",
+      explain: "timedatectl set-timezone changes the system zone and keeps the setting after a reboot. On a real host, ntpdate or chronyd can also step the clock from an NTP server. This practice covers the timezone command; NTP itself is only mentioned here.",
+      check: (c) => (c.st?.kv.tz ?? "") === "Europe/Berlin",
+      solve: ["sudo timedatectl set-timezone Europe/Berlin"],
+    },
+  ],
+
+  checks: [
+    {
+      sourceId: "a3",
+      stem: "You installed a helper in $HOME/apps/bin and want to run it by name, while every command that already works should keep working. Which line should you run?",
+      options: [
+        { text: "export $PATH=PATH:$HOME/apps/bin", why: "PATH is a variable name here, not an expandable value. Writing $PATH on the left, and PATH without a dollar on the right, will not append the folder correctly." },
+        { text: "export PATH=$PATH:$HOME/apps/bin", why: "This keeps the current PATH and adds the new folder at the end, which is what you want." },
+        { text: "export PATH=PATH:$HOME/apps/bin", why: "Without $PATH on the right-hand side, the previous search path is discarded and ordinary commands may stop working." },
+        { text: "export $PATH-$PATH:$HOME/apps/bin", why: "The hyphen is not how you join PATH entries. Directories on PATH are separated by colons." },
+      ],
+      answer: 1,
+    },
+    {
+      sourceId: "a7",
+      stem: "A teammate has an executable named weekly-export in /usr/local/bin, but when they type weekly-export the shell says command not found. The file's permissions already allow them to run it. What is the usual fix?",
+      options: [
+        { text: "chmod +x the file, because it cannot be executed yet.", why: "The file is already executable. 'command not found' means the shell never searched that directory." },
+        { text: "chown the file to the teammate, because only the owner can run it.", why: "Execute permission for others is enough. Ownership is not the problem here." },
+        { text: "Add /usr/local/bin to that user's PATH, for example in ~/.bash_profile or ~/.bashrc.", why: "If a directory is missing from PATH, the shell will not find programs that live there, even when the file exists and is executable." },
+        { text: "Change the SELinux mode, because the file context must be wrong.", why: "A confinement problem usually shows as Permission denied, not command not found." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "b30",
+      stem: "You want the output of ls added to the end of a file named inventory.txt, and you must not wipe the lines that are already there. Which command does that?",
+      options: [
+        { text: "ls > stock-list.txt", why: "A single > replaces the file. Existing lines would be lost." },
+        { text: "ls < stock-list.txt", why: "A less-than sign is input redirection. It does not write to stock-list.txt." },
+        { text: "ls >> stock-list.txt", why: ">> appends standard output to the file, which is what the task asked for." },
+        { text: "cp ls stock-list.txt", why: "cp copies files. ls is a command, not a file you copy onto inventory.txt." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "b50",
+      stem: "On a traditional Linux system, which directory holds the essential everyday commands such as ls, cp, and cat?",
+      options: [
+        { text: "/var, where logs and other changing data live", why: "/var is for data that changes while the system runs, such as logs and spool files." },
+        { text: "/etc, where most system configuration lives", why: "/etc holds configuration files, not the basic command binaries." },
+        { text: "/home, where user home directories live", why: "/home holds user home directories." },
+        { text: "/bin, the traditional location for those everyday binaries", why: "/bin (often merged with /usr/bin on modern systems) is the traditional location for essential user commands." },
+      ],
+      answer: 3,
+    },
   ],
 };
 
@@ -240,7 +349,7 @@ const lab2: CourseLab = {
   section: "Lab 2 of 14",
   scenario: "A contractor named patel is joining the operations team on Chicago (203.0.113.20) for a 90-day engagement. Create the account, set password policy, put them in the right group, and confirm how privileged access is configured.",
   ready: true,
-  chips: ["ssh", "sudo", "useradd", "chage", "passwd", "locale", "groupadd", "usermod", "gpasswd", "visudo"],
+  chips: ["ssh", "sudo", "useradd", "chage", "passwd", "locale", "groupadd", "usermod", "gpasswd", "visudo", "getent"],
   tasks: [
     {
       short: "Sign in",
@@ -322,6 +431,69 @@ const lab2: CourseLab = {
       check: (c) => c.cmds.some((x) => /(^|\s)visudo$/.test(x.trim())),
       solve: ["sudo visudo"],
     },
+    {
+      short: "getent",
+      text: "Look up patel's UID, home directory, and login shell in one command.",
+      hint: "getent passwd patel prints the passwd entry. It also works when the account comes from a network directory, not just local files.",
+      explain: "getent passwd name shows name:x:UID:GID:comment:home:shell. Use it when you need those fields in one line, whether the account is local or comes from LDAP.",
+      check: (c) => c.ok && c.verb === "getent" && ((c.meta.getent ?? "").startsWith("passwd:patel") || cmd(c, /getent\s+passwd\s+patel/)),
+      solve: ["getent passwd patel"],
+    },
+    {
+      short: "nologin",
+      text: "Set patel's login shell so nobody can use the account interactively, without deleting the account or its files.",
+      hint: "sudo usermod -s /sbin/nologin patel. /usr/sbin/nologin is the same idea. passwd -l locks the password; nologin blocks an interactive shell.",
+      explain: "A shell of /sbin/nologin (or /usr/sbin/nologin) is the usual way to create a service account, or to keep a person's files while stopping interactive login. Combined with passwd -l, the account is fully closed to password logins.",
+      check: (c) => (c.st?.users.patel?.shell ?? "") === "/sbin/nologin" || (c.st?.users.patel?.shell ?? "") === "/usr/sbin/nologin",
+      solve: ["sudo usermod -s /sbin/nologin patel"],
+    },
+  ],
+
+  checks: [
+    {
+      sourceId: "a8",
+      stem: "An audit found local accounts whose passwords have not changed in more than a year. Which command enforces a rule that a password must be changed at least every 90 days?",
+      options: [
+        { text: "passwd -d 90 alice", why: "passwd -d deletes a password; it does not set a maximum age." },
+        { text: "chage -M 90 alice", why: "chage -M sets the maximum number of days a password may be kept before it must be changed." },
+        { text: "loginctl -H 90 alice", why: "loginctl talks about login sessions, not password aging." },
+        { text: "usermod -aG 90 alice", why: "usermod -aG adds a supplementary group. 90 is not a group name here." },
+      ],
+      answer: 1,
+    },
+    {
+      sourceId: "a19",
+      stem: "casey already has an account. You need to add casey to the finance group without taking casey out of any group they already have. Which command does that?",
+      options: [
+        { text: "groupadd finance casey", why: "groupadd creates a group; it does not add an existing user to one." },
+        { text: "usermod -g finance casey", why: "Lowercase -g changes the primary group, which is more than this task asked for." },
+        { text: "usermod -aG finance casey", why: "-aG appends sales as a supplementary group and leaves the existing memberships alone." },
+        { text: "passwd -G finance casey", why: "passwd does not add group memberships." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "a28",
+      stem: "The ops group should be allowed to run admin commands with sudo. Which file is the right place to add that rule, preferably with a syntax-checking editor?",
+      options: [
+        { text: "The account file /etc/passwd", why: "/etc/passwd lists accounts, not sudo rules." },
+        { text: "The sudoers file, /etc/sudoers, along with files under sudoers.d", why: "sudoers (and drop-in files under /etc/sudoers.d) hold the rules. visudo is the safe editor because it checks the syntax before saving." },
+        { text: "The password-hash file /etc/shadow", why: "/etc/shadow stores password hashes, not sudo rights." },
+        { text: "The group file /etc/group", why: "/etc/group lists groups and their members, not what those groups may run with sudo." },
+      ],
+      answer: 1,
+    },
+    {
+      sourceId: "a23",
+      stem: "You need a service account that no person should log in to at a prompt, while the account itself can still own files and run a service. What is the best approach?",
+      options: [
+        { text: "Delete the password hash and leave the shell as /bin/bash.", why: "A locked or empty password is not enough by itself if the shell is still a normal login shell and another login method exists." },
+        { text: "Set the account's shell to /sbin/nologin (or /usr/sbin/nologin).", why: "nologin refuses an interactive shell, which is the usual pattern for a service account." },
+        { text: "Set the UID to 0 so only root-equivalent access is possible.", why: "UID 0 would make the account root, which is the opposite of a locked-down service account." },
+        { text: "Remove the home directory so login has nowhere to land.", why: "A missing home directory does not reliably block login and can break the service that uses the account." },
+      ],
+      answer: 1,
+    },
   ],
 };
 
@@ -338,6 +510,7 @@ function plantLab3(w: World): void {
   putFile(st, "/srv/share/policy.txt", "Change control policy (sim)\n", 0o644, "root", "root", "i");
   putFile(st, "/srv/share/ledger", "Q4 figures (sim)\n", 0o600, "root", "root");
   putFile(st, "/usr/local/bin/idcheck", "#!/bin/bash\necho idcheck (sim)\n", 0o755, "root", "root");
+  putFile(st, "/var/log/app.log", "app start (sim)\n", 0o644, "root", "root");
   void me;
 }
 
@@ -347,7 +520,7 @@ const lab3: CourseLab = {
   section: "Lab 3 of 14",
   scenario: "A shared folder /srv/share on Chicago (203.0.113.20) is world-writable and owned by root. Tighten ownership and modes, set the special bits that belong there, and grant one extra person access with an ACL.",
   ready: true,
-  chips: ["ssh", "sudo", "ls", "chown", "chmod", "lsattr", "chattr", "getfacl", "setfacl"],
+  chips: ["ssh", "sudo", "ls", "chown", "chmod", "lsattr", "chattr", "getfacl", "setfacl", "umask"],
   plant: plantLab3,
   tasks: [
     {
@@ -427,6 +600,69 @@ const lab3: CourseLab = {
       },
       solve: ["sudo chmod 640 /srv/share/ledger", "sudo setfacl -m u:morgan:r /srv/share/ledger"],
     },
+    {
+      short: "umask",
+      text: "Set your umask to 0036 so new files default to mode 640 and new directories to 741.",
+      hint: "umask 0036 (or umask 36). The mask bits are subtracted from the defaults 666 (files) and 777 (directories).",
+      explain: "umask removes permission bits from the creation defaults. 0036 leaves rw-r----- on new files (640) and rwxr----x on new directories (741). It applies to this session until you change it again.",
+      check: (c) => c.w.umask === 0o036,
+      solve: ["umask 0036"],
+    },
+    {
+      short: "append-only",
+      text: "Set the append-only attribute on /var/log/app.log so existing lines cannot be overwritten or deleted, even by root, while new lines can still be added.",
+      hint: "sudo chattr +a /var/log/app.log. lsattr shows the a flag. chattr +i would make the file fully immutable, which would also block appending.",
+      explain: "chattr +a is the usual protection for a log file: nobody can rewrite or truncate what is already there, but the app can still add lines at the end. chattr -a clears the flag when you need to rotate or edit the file.",
+      check: (c) => (F(c, "/var/log/app.log")?.attrs ?? "").includes("a"),
+      solve: ["sudo chattr +a /var/log/app.log"],
+    },
+  ],
+
+  checks: [
+    {
+      sourceId: "a1",
+      stem: "A billing log must keep every line that is already in the file, even from root, but the application still has to add new lines at the end. Which command sets that up?",
+      options: [
+        { text: "chmod +t on the log file", why: "The sticky bit matters on directories, not on an ordinary file, and it does not make a file append-only." },
+        { text: "setfacl with a t permission on the log", why: "ACLs only deal with read, write, and execute. They cannot mark a file append-only." },
+        { text: "chattr +a on the log file", why: "The append-only attribute blocks rewrites and deletes, even by root, while still allowing new data at the end of the file." },
+        { text: "setenforce pointed at the log file", why: "setenforce changes the SELinux mode for the system. It does not take a file name and does not make a file append-only." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "b4",
+      stem: "You created /work/teamshare for a team. New files created there should automatically belong to the directory's group so everyone on the team can work with them. Which command does that?",
+      options: [
+        { text: "chmod 777 /work/teamshare", why: "World-writable mode does not make new files inherit the directory's group." },
+        { text: "chmod g+s /work/teamshare", why: "The setgid bit on a directory makes new files inherit that directory's group. That is the usual pattern for a shared project folder." },
+        { text: "chown :team /work/teamshare", why: "Changing the directory's group does not, by itself, make new files inherit it unless the setgid bit is also set (or the filesystem uses BSD group inheritance)." },
+        { text: "umask 000 /work/teamshare", why: "umask is not applied to a path that way, and a zero mask would make new files more open, not inherit a group." },
+      ],
+      answer: 1,
+    },
+    {
+      sourceId: "b58",
+      stem: "You want new files to be created as -rw-r----- and new directories as drwxr----x. Which umask produces those defaults?",
+      options: [
+        { text: "a umask of 0022", why: "0022 yields 644 files and 755 directories, which still leaves group and other read (and execute on directories) more open than requested." },
+        { text: "a umask of 0000", why: "A zero mask would leave the full defaults, 666 and 777." },
+        { text: "a umask of 0077", why: "0077 yields 600 files and 700 directories, which removes group read as well." },
+        { text: "a umask of 0036", why: "666 minus 036 is 640, and 777 minus 036 is 741, which matches the modes in the question." },
+      ],
+      answer: 3,
+    },
+    {
+      sourceId: "b53",
+      stem: "Why does /usr/bin/passwd normally have the setuid bit set (an s in the owner-execute position)?",
+      options: [
+        { text: "So any user can delete other accounts from /etc/passwd.", why: "passwd does not give people the right to delete accounts." },
+        { text: "So a regular user can update /etc/shadow when they change their own password.", why: "The program runs as root (the file owner) just long enough to write the new hash into /etc/shadow, which ordinary users cannot edit directly." },
+        { text: "So the file can be executed only by members of the wheel group.", why: "Setuid is not a group restriction. Group execute would be a different bit." },
+        { text: "So the kernel will refuse to run passwd from a non-root account.", why: "The opposite is true: setuid is what lets a non-root user run it successfully." },
+      ],
+      answer: 1,
+    },
   ],
 };
 
@@ -474,7 +710,7 @@ const lab4: CourseLab = {
   section: "Lab 4 of 14",
   scenario: "Overnight jobs left a mess under /var/log/inbox on Chicago (203.0.113.20). Find the error report, measure it, and file a clean copy in your home directory.",
   ready: true,
-  chips: ["ssh", "ls", "mkdir", "find", "grep", "head", "tail", "wc", "cp", "mv", "rm"],
+  chips: ["ssh", "ls", "mkdir", "find", "grep", "head", "tail", "wc", "cp", "mv", "rm", "ln", "file"],
   plant: plantLab4,
   tasks: [
     {
@@ -557,6 +793,69 @@ const lab4: CourseLab = {
       check: (c) => (F(c, homeOf(c.w.user) + "/inbox-out/report.txt")?.content ?? "") === "Quarterly inventory is complete. (sim)\n" && !F(c, "/var/log/inbox/tmp/junk.dat"),
       solve: ["mv inbox-out/findme.txt inbox-out/report.txt", "rm /var/log/inbox/tmp/junk.dat"],
     },
+    {
+      short: "symlink",
+      text: "Create a symbolic link named report-link inside ~/inbox-out that points at report.txt in that same folder.",
+      hint: "ln -s report.txt inbox-out/report-link, or give an absolute path as the target. -s is required for a symlink, which also works across filesystems.",
+      explain: "ln -s target name creates a symbolic link. The target can be on another filesystem, unlike a hard link. Use ln -s when you want a shortcut to a file or folder.",
+      check: (c) => F(c, homeOf(c.w.user) + "/inbox-out/report-link")?.type === "link",
+      solve: ["ln -s report.txt inbox-out/report-link"],
+    },
+    {
+      short: "file",
+      text: "Identify what kind of file /var/log/inbox/jobs/run-441.log is.",
+      hint: "file /var/log/inbox/jobs/run-441.log reports a short description of the file's contents.",
+      explain: "file looks at a file's contents (not just its name) and prints a type, such as ASCII text or a compressed archive. That is useful when a name is misleading.",
+      check: (c) => c.ok && c.verb === "file" && cmd(c, /file\s+\/var\/log\/inbox\/jobs\/run-441\.log/),
+      solve: ["file /var/log/inbox/jobs/run-441.log"],
+    },
+  ],
+
+  checks: [
+    {
+      sourceId: "a10",
+      stem: "Which command walks the current user's home directory and sets every directory it finds so that only that user can open, read, and write it?",
+      options: [
+        { text: "find /homes -type d -exec chmod 750 {} +", why: "/home is every user's home, and 750 still leaves group access." },
+        { text: "find $HOME -type d -exec chmod 755 {} +", why: "755 leaves world execute (and read) on directories, so other people can still enter them." },
+        { text: "find / -type f -exec chmod 777 {} +", why: "That would start at the real root, target files not directories, and make them world-writable." },
+        { text: "find ~/work -type d -exec chmod 700 {} +", why: "~ is the current user's home, -type d limits the walk to directories, and 700 is owner-only access." },
+      ],
+      answer: 3,
+    },
+    {
+      sourceId: "b25",
+      stem: "You want /tmp/settings.conf to be a shortcut to /etc/app/settings.conf, and the two paths are on different filesystems. Which command works?",
+      options: [
+        { text: "ln /etc/app/settings.conf /tmp/settings.conf", why: "A hard link cannot cross filesystems. You need a symbolic link." },
+        { text: "cp -l /etc/app/settings.conf /tmp/settings.conf", why: "cp -l also tries to make a hard link, which fails across filesystems." },
+        { text: "ln -s /etc/app/settings.conf /tmp/settings.conf", why: "A symbolic link stores a path, so it works across filesystems." },
+        { text: "mount --bind /etc/app/settings.conf /tmp/settings.conf", why: "A bind mount is the wrong tool for a simple shortcut to one file." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "b11",
+      stem: "A script starts with ls -1 /srv/uploads | and should print how many entries are in that directory. Which command finishes the pipeline?",
+      options: [
+        { text: "count", why: "There is no standard count command for this." },
+        { text: "pipe the names to wc -l", why: "wc -l counts lines. ls -1 prints one name per line, so the line count is the number of entries." },
+        { text: "du -s", why: "du reports disk usage, not the number of names in a directory." },
+        { text: "tail -n 1", why: "tail would print only the last name, not a count." },
+      ],
+      answer: 1,
+    },
+    {
+      sourceId: "b21",
+      stem: "You need to delete the directory /srv/legacy_site and everything inside it. Which command does that?",
+      options: [
+        { text: "rmdir /srv/legacy_site", why: "rmdir only removes an empty directory." },
+        { text: "rm /srv/legacy_site", why: "rm without -r will refuse to remove a directory." },
+        { text: "rm -r /srv/legacy_site", why: "-r removes a directory and its contents. Some people also add -f, but -r is the flag that makes the deletion recursive." },
+        { text: "unlink /srv/legacy_site", why: "unlink removes a single file, not a directory tree." },
+      ],
+      answer: 2,
+    },
   ],
 };
 
@@ -575,6 +874,7 @@ function plantLab5(w: World): void {
   ensureDir(st, homeOf(me) + "/awkward", 0o755, me, me);
   putFile(st, homeOf(me) + "/awkward/-draft", "The leading dash was the problem. (sim)\n", 0o644, me, me);
   putFile(st, homeOf(me) + "/secret.notes", "keep this private (sim)\n", 0o644, me, me);
+  putFile(st, homeOf(me) + "/secret.copy", "scratch secret (sim)\n", 0o644, me, me);
 }
 
 const lab5: CourseLab = {
@@ -583,7 +883,7 @@ const lab5: CourseLab = {
   section: "Lab 5 of 14",
   scenario: "A change window is coming for /opt/appdata on Chicago (203.0.113.20). Write a small backup script, pack and restore archives, fix a stubborn filename, and lock down a secret file.",
   ready: true,
-  chips: ["ssh", "nano", "echo", "chmod", "bash", "tar", "gzip", "cat", "umask"],
+  chips: ["ssh", "nano", "echo", "chmod", "bash", "tar", "gzip", "cat", "umask", "shred"],
   plant: plantLab5,
   tasks: [
     {
@@ -659,6 +959,61 @@ const lab5: CourseLab = {
       check: (c) => (modeOf(F(c, homeOf(c.w.user) + "/secret.notes")) & 0o777) === 0o600 && c.w.umask === 0o077,
       solve: ["chmod 600 secret.notes", "umask 077"],
     },
+    {
+      short: "shred",
+      text: "Securely overwrite and delete the file ~/secret.copy so its contents cannot be recovered from the disk.",
+      hint: "shred -u ~/secret.copy overwrites the file and then unlinks it. -u is what removes the name after the overwrite passes.",
+      explain: "shred overwrites a file's data in place so leftover blocks are harder to recover, and -u removes the file afterward. It is the usual tool for disposing of a secrets file. Wiping a whole disk is a related use, but this task only needs the file.",
+      check: (c) => !F(c, homeOf(c.w.user) + "/secret.copy"),
+      solve: ["shred -u secret.copy"],
+    },
+  ],
+
+  checks: [
+    {
+      sourceId: "b83",
+      stem: "You need to pack /srv/work into a single archive and compress it in the same step with xz. Which command does that?",
+      options: [
+        { text: "tar -czf /backups/work.tar.gz /srv/work", why: "-z is gzip, not xz. The usual xz flag is -J, and the name often ends in .tar.xz." },
+        { text: "gzip -r /srv/work > /backups/work.xz", why: "gzip compresses individual files and does not build a tar archive. It also is not xz." },
+        { text: "tar -cJf /backups/work.tar.xz /srv/work", why: "-c creates an archive, -J filters it through xz, and -f names the output file." },
+        { text: "xz /srv/work -o /backups/work.tar.xz", why: "xz alone compresses one file; it will not walk a directory into a tar archive." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "b74",
+      stem: "You must extract /tmp/web-backup.tar.gz into /var/www/app. Which command does that?",
+      options: [
+        { text: "gzip -d /tmp/web-backup.tar.gz /var/www/app", why: "gzip -d unpacks the gzip layer only, and it does not take a destination directory that way." },
+        { text: "tar -xvzf /tmp/web-backup.tar.gz -C /var/www/app", why: "-x extracts, -z matches a gzip archive, -f names the file, and -C chooses the directory to extract into." },
+        { text: "tar -cvf /tmp/web-backup.tar.gz /var/www/app", why: "-c creates an archive; it does not extract one." },
+        { text: "unzip /tmp/web-backup.tar.gz -d /var/www/app", why: "unzip is for zip files, not a gzip-compressed tar archive." },
+      ],
+      answer: 1,
+    },
+    {
+      sourceId: "c80",
+      stem: "Which tool overwrites a file that holds secrets so the data is much harder to recover, and can remove the file afterward?",
+      options: [
+        { text: "rm -f", why: "rm unlinks the name. It does not overwrite the data blocks first." },
+        { text: "chmod 000", why: "Clearing permissions hides the file from casual use but leaves the bytes on disk." },
+        { text: "shred, for example shred -u secrets.txt", why: "shred overwrites the file in place. With -u it also removes the name when the passes are done." },
+        { text: "truncate", why: "truncate can shrink a file to zero length, but it is not a secure overwrite tool." },
+      ],
+      answer: 2,
+    },
+    {
+      sourceId: "b2",
+      stem: "A backup was written as a cpio archive at /srv/backup/app.cpio. You want to unpack it into /var/www/webroot and then return to the directory you started in. Which approach matches that?",
+      options: [
+        { text: "tar -xf /srv/backup/app.cpio -C /var/www/webroot", why: "tar is not the usual tool for a cpio archive." },
+        { text: "pushd /var/www/webroot/ && cpio -idv < /srv/backup/app.cpio && popd", why: "cpio reads the archive from standard input. pushd and popd move you into the destination and back again." },
+        { text: "gzip -d /srv/backup/app.cpio && mv app /var/www/webroot", why: "The file is a cpio archive, not a gzip file, and mv would not unpack it." },
+        { text: "rpm2cpio /srv/backup/app.cpio | cd /var/www/webroot", why: "rpm2cpio is for unpacking the cpio payload of an RPM, and cd in a pipeline does not change your shell's directory." },
+      ],
+      answer: 1,
+    },
   ],
 };
 
@@ -670,6 +1025,7 @@ const upcoming = (id: number, title: string, scenario: string): CourseLab => ({
   ready: false,
   chips: [],
   tasks: [],
+  checks: [],
 });
 
 export const COURSE_LABS: CourseLab[] = [

@@ -11,7 +11,10 @@ import {
 import {
   CHI_HOST,
   COURSE_LABS,
+  COURSE_QUESTION_TOTAL,
   courseExecute,
+  coverageFor,
+  coverageLabel,
   labById,
   loadCourseStore,
   makeCourseWorld,
@@ -101,7 +104,7 @@ export default function CourseLabs() {
   const [nameDraft, setNameDraft] = useState(savedUser ?? "");
   const [nameErr, setNameErr] = useState("");
   const [user, setUser] = useState(savedUser ?? "student");
-  const [store, setStore] = useState<CourseStore>(() => (typeof localStorage === "undefined" ? { done: {} } : loadCourseStore(localStorage)));
+  const [store, setStore] = useState<CourseStore>(() => (typeof localStorage === "undefined" ? { done: {}, quiz: {} } : loadCourseStore(localStorage)));
   const [labId, setLabId] = useState<number | null>(() => idFromHash());
   const [world, setWorld] = useState<World>(() => makeCourseWorld(savedUser ?? "student", COURSE_LABS[0]));
   const [cmdHist, setCmdHist] = useState<string[]>([]);
@@ -114,11 +117,15 @@ export default function CourseLabs() {
   const [explains, setExplains] = useState<string[]>([]);
   const [editPath, setEditPath] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  const [pick, setPick] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const lab = labId != null ? labById(labId) : undefined;
   const step = lab ? Math.min(store.done[String(lab.id)] ?? 0, lab.tasks.length) : 0;
+  const quizLen = lab ? lab.checks.length : 0;
+  const quizStep = lab ? Math.min(store.quiz[String(lab.id)] ?? 0, quizLen) : 0;
 
   const persist = (next: CourseStore) => {
     setStore(next);
@@ -140,7 +147,7 @@ export default function CourseLabs() {
     const shown = nextLab.tasks.slice(0, Math.min(done, nextLab.tasks.length)).map((t) => t.explain);
     setExplains(shown);
     if (reset) {
-      const ns = { done: { ...store.done, [String(nextLab.id)]: 0 } };
+      const ns = { done: { ...store.done, [String(nextLab.id)]: 0 }, quiz: { ...store.quiz, [String(nextLab.id)]: 0 } };
       persist(ns);
     }
     setLabId(nextLab.id);
@@ -200,18 +207,45 @@ export default function CourseLabs() {
   };
 
   const prompt = promptFor(world);
-  const done = !!(lab && lab.ready && step >= lab.tasks.length);
-  const cur = lab && lab.ready && !done ? lab.tasks[step] : null;
+  const tasksDone = !!(lab && lab.ready && step >= lab.tasks.length);
+  const quizDone = !quizLen || quizStep >= quizLen;
+  const done = !!(tasksDone && quizDone);
+  const cur = lab && lab.ready && !tasksDone ? lab.tasks[step] : null;
+  const curCheck = lab && lab.ready && tasksDone && !quizDone ? lab.checks[quizStep] : null;
 
   const markDone = (msgLines: Line[]) => {
     if (!lab) return;
     const nextStep = step + 1;
-    persist({ done: { ...store.done, [String(lab.id)]: nextStep } });
+    persist({ done: { ...store.done, [String(lab.id)]: nextStep }, quiz: store.quiz });
     if (cur) setExplains((e) => [...e, cur.explain]);
-    setFeedback({ ok: true, msg: nextStep >= lab.tasks.length ? "Task complete. Lab finished." : "Task complete." });
+    const lastTask = nextStep >= lab.tasks.length;
+    setFeedback({ ok: true, msg: lastTask ? (lab.checks.length ? "Tasks complete. Answer the short check below." : "Task complete. Lab finished.") : "Task complete." });
     setShowHint(false);
     setFlash(true);
+    setPick(null);
+    setRevealed(false);
     setLines((prev) => [...prev, ...msgLines].slice(-500));
+  };
+
+  const submitCheck = () => {
+    if (!lab || !curCheck || pick == null) return;
+    const ok = pick === curCheck.answer;
+    setRevealed(true);
+    const why = curCheck.options[pick]?.why ?? "";
+    if (ok) {
+      const last = quizStep + 1 >= lab.checks.length;
+      setFeedback({ ok: true, msg: last ? "Check complete. Lab finished." : "Correct." });
+      if (last) persist({ done: store.done, quiz: { ...store.quiz, [String(lab.id)]: quizStep + 1 } });
+    } else {
+      setFeedback({ ok: false, msg: "Not quite. " + why });
+    }
+  };
+  const nextCheck = () => {
+    if (!lab) return;
+    persist({ done: store.done, quiz: { ...store.quiz, [String(lab.id)]: quizStep + 1 } });
+    setPick(null);
+    setRevealed(false);
+    setFeedback(null);
   };
 
   const run = () => {
@@ -308,7 +342,7 @@ export default function CourseLabs() {
           <div>
             <div style={{ fontSize: 12, letterSpacing: "0.14em", color: U.cyan, fontWeight: 700, marginBottom: 6 }}>SIMULATION</div>
             <h2 style={{ margin: 0, fontSize: 26, letterSpacing: "-0.02em" }}>Course Labs</h2>
-            <p style={{ color: U.soft, fontSize: 15, lineHeight: 1.5, margin: "8px 0 0" }}>Fourteen hands-on labs, one per course section. Work in the simulated terminal on Chicago (203.0.113.20). Progress is saved on this device. {readyCount} of 14 labs are ready in this preview.</p>
+            <p style={{ color: U.soft, fontSize: 15, lineHeight: 1.5, margin: "8px 0 0" }}>Fourteen hands-on labs, one per course section, covering all {COURSE_QUESTION_TOTAL} practice questions. Work in the simulated terminal on Chicago (203.0.113.20). Progress is saved on this device. {readyCount} of 14 labs are ready in this preview.</p>
           </div>
           <div style={{ fontSize: 13, color: U.faint }}>Signed in as <span style={{ fontFamily: mono, color: U.soft }}>{user}</span>{" "}
             <button type="button" onClick={changeUser} style={{ background: "none", border: "none", color: U.cyan, cursor: "pointer", font: "inherit", textDecoration: "underline", minHeight: 44 }}>Change name</button>
@@ -317,9 +351,14 @@ export default function CourseLabs() {
         <div className="cl-list">
           {COURSE_LABS.map((l) => {
             const d = store.done[String(l.id)] ?? 0;
+            const qz = store.quiz[String(l.id)] ?? 0;
             const total = l.tasks.length;
-            const complete = l.ready && total > 0 && d >= total;
-            const started = l.ready && d > 0 && !complete;
+            const cov = coverageFor(l.id);
+            const complete = l.ready && total > 0 && d >= total && (l.checks.length === 0 || qz >= l.checks.length);
+            const started = l.ready && (d > 0 || qz > 0) && !complete;
+            const progress = !l.ready ? "Coming next" : complete ? "Complete" : started
+              ? `${Math.min(d, total)}/${total} tasks` + (l.checks.length ? ` · ${Math.min(qz, l.checks.length)}/${l.checks.length} check` : "")
+              : `${total} tasks` + (l.checks.length ? ` · ${l.checks.length} check` : "");
             return (
               <button key={l.id} type="button" disabled={!l.ready} onClick={() => l.ready && openLab(l, user)}
                 className="cl-card" style={{
@@ -329,11 +368,10 @@ export default function CourseLabs() {
                 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
                   <div style={{ fontSize: 12, letterSpacing: "0.12em", fontWeight: 700, color: complete ? U.green : l.ready ? U.cyan : U.faint }}>LAB {l.id}</div>
-                  <div style={{ fontSize: 12, color: complete ? U.green : U.faint, fontFamily: mono }}>
-                    {!l.ready ? "Coming next" : complete ? "Complete" : started ? `${d}/${total} tasks` : `${total} tasks`}
-                  </div>
+                  <div style={{ fontSize: 12, color: complete ? U.green : U.faint, fontFamily: mono }}>{progress}</div>
                 </div>
                 <div style={{ fontSize: 18, fontWeight: 800, margin: "6px 0 6px" }}>{l.title}</div>
+                <div style={{ fontSize: 13, color: U.cyan, fontFamily: mono, marginBottom: 6 }}>{coverageLabel(l.id)}{cov.loose ? ` · ${cov.loose} loose fit` : ""}</div>
                 <div style={{ fontSize: 14, color: U.soft, lineHeight: 1.45 }}>{l.scenario}</div>
               </button>
             );
@@ -351,7 +389,7 @@ export default function CourseLabs() {
         <button type="button" onClick={() => openLab(lab, user, 0, true)} style={ghost}>Restart lab</button>
         <span style={{ fontSize: 12, letterSpacing: "0.12em", fontWeight: 700, color: U.violet, border: "1px solid rgba(167,139,250,0.4)", background: "rgba(167,139,250,0.08)", padding: "4px 10px", borderRadius: 999 }}>SIMULATION</span>
       </div>
-      <div style={{ fontSize: 12, letterSpacing: "0.14em", color: U.cyan, fontWeight: 700, marginBottom: 4 }}>{lab.section}</div>
+      <div style={{ fontSize: 12, letterSpacing: "0.14em", color: U.cyan, fontWeight: 700, marginBottom: 4 }}>{lab.section} · {coverageLabel(lab.id)}</div>
       <h2 style={{ margin: "0 0 8px", fontSize: 24, letterSpacing: "-0.02em" }}>{lab.title}</h2>
       <p style={{ color: U.soft, fontSize: 15, lineHeight: 1.5, margin: "0 0 16px" }}>{lab.scenario}</p>
 
@@ -378,6 +416,49 @@ export default function CourseLabs() {
             </div>
           );
         })}
+        {tasksDone && lab.checks.length > 0 && (
+          <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${U.edge}` }}>
+            <div style={{ fontSize: 11, letterSpacing: "0.14em", color: U.faint, fontWeight: 700, marginBottom: 10 }}>QUESTION CHECK · {Math.min(quizStep, lab.checks.length)}/{lab.checks.length}</div>
+            {lab.checks.map((q, i) => {
+              const state = i < quizStep ? "done" : i === quizStep ? "now" : "next";
+              if (state === "next") return null;
+              if (state === "done") {
+                return <div key={i} style={{ fontSize: 14, color: U.green, marginBottom: 8 }}>{"\u2713"} {i + 1}. {q.stem}</div>;
+              }
+              return (
+                <div key={i}>
+                  <div style={{ fontWeight: 700, fontSize: 16, lineHeight: 1.4, marginBottom: 12 }}>{q.stem}</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {q.options.map((opt, oi) => {
+                      const chosen = pick === oi;
+                      const show = revealed && chosen;
+                      const good = oi === q.answer;
+                      const border = show ? (good ? U.green : U.red) : chosen ? U.cyan : U.edge;
+                      return (
+                        <button key={oi} type="button" onClick={() => { if (!revealed) { setPick(oi); setFeedback(null); } }}
+                          style={{ textAlign: "left", minHeight: 48, borderRadius: 12, border: `1px solid ${border}`, background: show && good ? "rgba(52,211,153,0.1)" : show ? "rgba(248,113,113,0.08)" : chosen ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.03)", color: U.ink, font: "inherit", fontSize: 15, lineHeight: 1.4, padding: "10px 12px", cursor: revealed ? "default" : "pointer" }}>
+                          <span style={{ fontFamily: mono, fontWeight: 700, marginRight: 8 }}>{String.fromCharCode(65 + oi)}</span>{opt.text}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {revealed && pick != null && (
+                    <div style={{ marginTop: 10, fontSize: 14, lineHeight: 1.45, color: U.soft }}>{curCheck && pick === curCheck.answer ? curCheck.options[curCheck.answer].why : curCheck?.options[pick ?? 0]?.why}</div>
+                  )}
+                  <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {!revealed && <button type="button" disabled={pick == null} onClick={submitCheck} style={{ ...ghost, color: "#04121a", background: pick == null ? U.edge : U.cyan, border: "none", fontWeight: 800 }}>Check answer</button>}
+                    {revealed && pick === curCheck?.answer && quizStep + 1 < lab.checks.length && (
+                      <button type="button" onClick={nextCheck} style={{ ...ghost, color: "#04121a", background: U.cyan, border: "none", fontWeight: 800 }}>Next question</button>
+                    )}
+                    {revealed && pick !== curCheck?.answer && (
+                      <button type="button" onClick={() => { setPick(null); setRevealed(false); setFeedback(null); }} style={ghost}>Try again</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {done && (
           <div style={{ marginTop: 12, color: U.green, fontWeight: 700 }}>Lab complete. You can restart it, or go back to the list for the next lab.</div>
         )}
