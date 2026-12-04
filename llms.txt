@@ -1,0 +1,33 @@
+# ET Labs
+
+> ET Labs is a small, independent software studio. It makes SleepTight: DreamWrite (a sleep planner and dream journal for iPhone), the Total Cross daily puzzle, free Security+ and Linux+ study tools, a free QR code generator, and ETLabs MyHQ, and runs the Skills for Vets training directory.
+
+This file is a plain-Markdown summary of etlabs.app, written so AI tools and other readers can find the main pages. The Security+ and Linux+ study tools are independent and not affiliated with or endorsed by CompTIA. Contact: etlabs.app@gmail.com
+
+## Apps
+
+- [SleepTight: DreamWrite](https://etlabs.app/apps/sleeptight/): iPhone app to plan bedtime around a wake goal, set alarms, take naps and keep a private dream journal; data stays on the iPhone
+- [SleepTight on the App Store](https://apps.apple.com/app/sleeptight-dreamwrite/id6760793422): App Store download page
+- [SleepTight support](https://etlabs.app/apps/sleeptight/support): help and contact for the app
+- [SleepTight privacy](https://etlabs.app/apps/sleeptight/privacy): the app's privacy policy
+- [Total Cross](https://etlabs.app/apps/totalcross/): free daily number crossword where A=1 to Z=26 and each word adds up to its target; three difficulty levels, a daily leaderboard, no login
+- [Lattice³](https://etlabs.app/apps/lattice3/): coming soon
+
+## Free web tools
+
+- [Security+ Study](https://etlabs.app/study/): free CompTIA Security+ (SY0-701) practice across every exam domain and objective; timed 30-question Exam Runs with scenarios and PBQ tasks; no account, progress saved only on your device
+- [Linux+ Study](https://etlabs.app/linux-plus/): free CompTIA Linux+ (XK0-006) timed practice exams from a 250-question pool with explanations, plus a simulated terminal lab with 10 missions and 128 tasks
+- [QR Code Generator](https://etlabs.app/qr/): free QR codes that do not expire; no sign-up or paywall; link, text, Wi-Fi or email; PNG or SVG, made in your browser
+- [ETLabs MyHQ](https://etlabs.app/myhq/): one-page view of deadlines, week and to-dos, stored in your browser
+
+## Studio
+
+- [Products](https://etlabs.app/products): all ET Labs apps and web tools
+- [About the studio](https://etlabs.app/studio): who ET Labs is
+- [Philosophy](https://etlabs.app/philosophy): the studio's approach to finishable, calm software that respects attention
+- [Contact](https://etlabs.app/contact): app support, product questions, partnerships and press
+
+## Optional
+
+- [Skills for Vets](https://skillsforvets.org/): free training directory for veterans, service members and military families; has its own llms.txt
+- [Privacy](https://etlabs.app/privacy): site privacy policy
